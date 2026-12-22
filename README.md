@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Maven Central](https://img.shields.io/maven-central/v/de.sayayi.lib/antlr4-runtime-ext)](https://central.sonatype.com/artifact/de.sayayi.lib/antlr4-runtime-ext)
 
-A Java library that extends the [ANTLR4](https://www.antlr.org/) runtime with an abstract parser framework, human-readable syntax error formatting, custom vocabularies, and heap-based parse tree walkers.
+Extensions for the [ANTLR4](https://www.antlr.org/) Java runtime: an abstract parser framework that reduces lexer, parser and error listener boilerplate, human-readable syntax error messages with source context and caret markers, custom token vocabularies and heap-based parse tree walkers that avoid stack overflows on deeply nested input.
 
 ## Features
 
