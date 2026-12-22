@@ -8,7 +8,7 @@ junit = '6.1.+'
 lombok = '1.18.+'
 
 # gradle plugins
-publish-on-central = '9.2.8'
+publish-on-central = '9.4.0'
 test-logger = '4.0.0'
 
 [libraries]
