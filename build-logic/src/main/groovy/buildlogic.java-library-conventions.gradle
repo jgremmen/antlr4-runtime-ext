@@ -1,0 +1,88 @@
+/*
+ * Common conventions for Java library projects: Java 21 toolchain, sources and javadoc jars,
+ * JUnit platform tests with test logging and reproducible jars with a common manifest.
+ */
+plugins {
+  id 'java-library'
+  id 'com.adarshr.test-logger'
+}
+
+
+layout.buildDirectory = '.build'
+
+
+repositories {
+  mavenCentral()
+}
+
+
+java {
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(21)
+  }
+
+  withSourcesJar()
+  withJavadocJar()
+}
+
+
+dependencies {
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+
+tasks.named('test', Test) {
+  useJUnitPlatform()
+
+  javaLauncher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(21)
+  }
+}
+
+
+testlogger {
+  theme = 'mocha'
+  slowThreshold = 3500
+}
+
+
+tasks.named('javadoc', Javadoc) {
+  (options as StandardJavadocDocletOptions).with {
+    encoding 'UTF-8'
+    noQualifiers 'java.util', 'java.lang'
+    addStringOption('Xdoclint:-missing', '-quiet')
+  }
+
+  failOnError = false
+}
+
+
+tasks.withType(Jar).configureEach {
+  reproducibleFileOrder = true
+
+  manifest {
+    attributes(
+        'Implementation-Vendor': 'Jeroen Gremmen',
+        'Implementation-Vendor-Id': 'de.sayayi',
+        'Implementation-Title': project.name,
+        'Implementation-Version': providers.provider { project.version.toString() },
+        'Created-By': System.getProperty('java.version'),
+        'Built-Date': new Date().format('yyyy-MM-dd HH:mm:ss')
+    )
+  }
+
+  metaInf {
+    from rootProject.file('LICENSE')
+  }
+}
+
+
+tasks.named('jar') {
+  dependsOn 'test'
+}
+
+
+tasks.named('clean', Delete) {
+  // remove the default build directory as well
+  delete layout.projectDirectory.dir('build')
+}

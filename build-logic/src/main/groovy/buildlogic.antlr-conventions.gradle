@@ -1,0 +1,29 @@
+/*
+ * Conventions for projects using ANTLR grammars: keeps the ANTLR tool off the api configuration
+ * and registers the generated test grammar sources with IntelliJ IDEA.
+ */
+plugins {
+  id 'java-library'
+  id 'antlr'
+  id 'idea'
+}
+
+
+configurations {
+  api {
+    // get rid of antlr4 configuration dependency, which will include antlr4.jar
+    extendsFrom = extendsFrom.findAll { it != configurations.antlr }
+  }
+}
+
+
+tasks.named('compileTestJava') {
+  dependsOn 'generateTestGrammarSource'
+}
+
+
+idea {
+  module {
+    generatedSourceDirs += tasks.named('generateTestGrammarSource', AntlrTask).get().outputDirectory
+  }
+}

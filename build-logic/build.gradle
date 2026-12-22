@@ -1,0 +1,12 @@
+plugins {
+  id 'groovy-gradle-plugin'
+}
+
+
+layout.buildDirectory = '.build'
+
+
+dependencies {
+  implementation libs.plugin.publish.on.central
+  implementation libs.plugin.test.logger
+}

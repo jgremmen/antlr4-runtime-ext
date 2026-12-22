@@ -1,6 +1,8 @@
 /build/
 /.build/
 /.gradle/
+/build-logic/.gradle/
+/build-logic/.build/
 
 /.idea/gradle.xml
 /.idea/jarRepositories.xml

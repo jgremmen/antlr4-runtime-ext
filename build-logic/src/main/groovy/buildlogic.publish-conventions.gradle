@@ -1,0 +1,103 @@
+/*
+ * Conventions for publishing to Maven Central (releases via the Central Portal, snapshots via the
+ * snapshot repository). Project version and description are read lazily, so they may be set in
+ * the build script after the plugins block.
+ */
+plugins {
+  id 'org.danilopianini.publish-on-central'
+}
+
+
+publishOnCentral {
+  repoOwner = 'jgremmen'
+
+  projectDescription = providers.provider { project.description }
+
+  licenseName = 'Apache License, Version 2.0'
+  licenseUrl = 'https://www.apache.org/licenses/LICENSE-2.0'
+
+  projectUrl = "https://github.com/jgremmen/${project.name}"
+  scmConnection = "scm:git:git://github.com/jgremmen/${project.name}.git"
+}
+
+
+publishing {
+  publications {
+    withType(MavenPublication).configureEach {
+      pom {
+        developers {
+          developer {
+            id = 'jgremmen'
+            name = 'Jeroen Gremmen'
+            email = 'jeroen.gremmen@sayayi.de'
+          }
+        }
+      }
+    }
+  }
+}
+
+
+tasks.register('publishToProjectLocalRepository') {
+  group = PublishingPlugin.PUBLISH_TASK_GROUP
+  description = 'Create a local repository with releasable artifacts.'
+
+  dependsOn 'publishOSSRHPublicationToProjectLocalRepository'
+
+  outputs.dir layout.buildDirectory.dir('project-local-repository')
+}
+
+
+tasks.named('zipMavenCentralPortalPublication') {
+  mustRunAfter 'publishOSSRHPublicationToProjectLocalRepository'
+}
+
+
+// everything depending on the snapshot state must wait until the project version has been set
+afterEvaluate {
+  def snapshot = version.toString().endsWith('-SNAPSHOT')
+
+  if (snapshot)
+  {
+    publishing {
+      repositories {
+        maven {
+          name = 'mavenCentralSnapshot'
+          url = 'https://central.sonatype.com/repository/maven-snapshots/'
+
+          mavenContent {
+            snapshotsOnly()
+          }
+
+          credentials {
+            username = rootProject.findProperty('mavenCentralPortalUsername')
+            password = rootProject.findProperty('mavenCentralPortalPassword')
+          }
+        }
+      }
+    }
+  }
+
+  tasks.register('release-artifacts') {
+    group = 'release'
+    description = "Release ${project.name} ${snapshot ? 'snapshot ' : ''}artifacts to Maven Central Repository."
+
+    inputs.property('snapshot', snapshot)
+
+    dependsOn 'publishOSSRHPublicationToProjectLocalRepository'
+
+    if (snapshot)
+      dependsOn 'publishOSSRHPublicationToMavenCentralSnapshotRepository'
+    else
+    {
+      dependsOn 'zipMavenCentralPortalPublication'
+      dependsOn 'validateMavenCentralPortalPublication'
+      dependsOn 'releaseMavenCentralPortalPublication'
+    }
+  }
+
+  tasks.configureEach {
+    if (name.endsWith('ToMavenLocal') || (snapshot && name.contains('MavenCentralPortal')))
+      group = null
+  }
+}
