@@ -5,7 +5,10 @@ plugins {
 }
 
 
-description = 'ANTLR4 Runtime Extensions'
+description = 'Extensions for the ANTLR4 Java runtime: an abstract parser framework that reduces lexer, parser and ' +
+              'error listener boilerplate, human-readable syntax error messages with source context and caret ' +
+              'markers, custom token vocabularies and heap-based parse tree walkers that avoid stack overflows ' +
+              'on deeply nested input.'
 group = 'de.sayayi.lib'
 version = libs.versions.antlr4.runtime.ext.get()
 
