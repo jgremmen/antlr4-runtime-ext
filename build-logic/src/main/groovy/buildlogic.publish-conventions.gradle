@@ -53,6 +53,17 @@ tasks.named('zipMavenCentralPortalPublication') {
 }
 
 
+// Gradle falls back to a regular (non-cached) configuration whenever one of these tasks is scheduled
+tasks.matching { it.name.contains('MavenCentralPortal') }.configureEach {
+  notCompatibleWithConfigurationCache('publish-on-central portal tasks do not support the configuration cache')
+}
+
+
+tasks.matching { it.name.contains('MavenCentralSnapshot') }.configureEach {
+  notCompatibleWithConfigurationCache('explicit repository credentials are not supported by the configuration cache')
+}
+
+
 // everything depending on the snapshot state must wait until the project version has been set
 afterEvaluate {
   def snapshot = version.toString().endsWith('-SNAPSHOT')

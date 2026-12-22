@@ -77,14 +77,19 @@ publishing {
         inceptionYear = '2022'
 
         // jetbrains annotations are compile-only: publish them as an optional dependency
+        // capture plain values: the version catalog is not accessible at execution time (configuration cache)
+        def annotations = libs.jetbrains.annotations.get()
+        def annotationsGroup = annotations.group
+        def annotationsName = annotations.name
+        def annotationsVersion = annotations.versionConstraint.requiredVersion
+
         withXml {
-          def annotations = libs.jetbrains.annotations.get()
           def dependencies = asNode().dependencies[0] ?: asNode().appendNode('dependencies')
 
           dependencies.appendNode('dependency').with {
-            appendNode('groupId', annotations.group)
-            appendNode('artifactId', annotations.name)
-            appendNode('version', annotations.versionConstraint.requiredVersion)
+            appendNode('groupId', annotationsGroup)
+            appendNode('artifactId', annotationsName)
+            appendNode('version', annotationsVersion)
             appendNode('scope', 'compile')
             appendNode('optional', 'true')
           }

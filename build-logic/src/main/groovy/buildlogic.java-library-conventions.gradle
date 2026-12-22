@@ -66,9 +66,13 @@ tasks.withType(Jar).configureEach {
         'Implementation-Vendor-Id': 'de.sayayi',
         'Implementation-Title': project.name,
         'Implementation-Version': providers.provider { project.version.toString() },
-        'Created-By': System.getProperty('java.version'),
-        'Built-Date': new Date().format('yyyy-MM-dd HH:mm:ss')
+        'Created-By': System.getProperty('java.version')
     )
+  }
+
+  // set at execution time: a value computed during configuration would be frozen by the configuration cache
+  doFirst { Jar jar ->
+    jar.manifest.attributes('Built-Date': new Date().format('yyyy-MM-dd HH:mm:ss'))
   }
 
   metaInf {
