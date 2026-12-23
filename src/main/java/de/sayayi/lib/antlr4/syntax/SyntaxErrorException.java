@@ -19,6 +19,8 @@ import org.antlr.v4.runtime.Token;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import static java.util.Objects.requireNonNull;
+
 
 /**
  * Exception thrown when a syntax error is detected during parsing.
@@ -59,15 +61,18 @@ public class SyntaxErrorException extends RuntimeException
    * @param formattedMessage  a visual representation showing the error location in context, not {@code null}
    * @param errorMessage      a plain text description of the error, not {@code null}
    * @param cause             the underlying exception that caused this syntax error, may be {@code null}
+   *
+   * @throws NullPointerException  if {@code startToken}, {@code stopToken}, {@code formattedMessage} or
+   *                               {@code errorMessage} is {@code null}
    */
   public SyntaxErrorException(@NotNull Token startToken, @NotNull Token stopToken, @NotNull String formattedMessage,
                               @NotNull String errorMessage, Exception cause)
   {
-    super(errorMessage, cause);
+    super(requireNonNull(errorMessage, "errorMessage must not be null"), cause);
 
-    this.startToken = startToken;
-    this.stopToken = stopToken;
-    this.formattedMessage = formattedMessage;
+    this.startToken = requireNonNull(startToken, "startToken must not be null");
+    this.stopToken = requireNonNull(stopToken, "stopToken must not be null");
+    this.formattedMessage = requireNonNull(formattedMessage, "formattedMessage must not be null");
   }
 
 
@@ -80,7 +85,7 @@ public class SyntaxErrorException extends RuntimeException
    * @return the plain error message, never {@code null}
    */
   @Contract(pure = true)
-  public String getErrorMessage() {
+  public @NotNull String getErrorMessage() {
     return super.getMessage();
   }
 
@@ -94,7 +99,7 @@ public class SyntaxErrorException extends RuntimeException
    * @return  the complete error message with visual error location, never {@code null}
    */
   @Override
-  public String getMessage() {
+  public @NotNull String getMessage() {
     return getErrorMessage() + "\n\n" + formattedMessage;
   }
 

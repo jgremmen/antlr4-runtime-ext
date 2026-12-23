@@ -91,6 +91,30 @@ class AbstractVocabularyTest
   }
 
 
+  static Stream<Arguments> nullNameCases()
+  {
+    return Stream.of(
+        arguments(null, "SIX", "literal must not be null"),
+        arguments("'+'", null, "symbol must not be null"));
+  }
+
+
+  @ParameterizedTest(name = "{2}")
+  @MethodSource("nullNameCases")
+  @DisplayName("add() rejects a null literal or symbol, so getDisplayName() never returns null")
+  void addRejectsNull(String literal, String symbol, String expectedMessage)
+  {
+    final var exception = assertThrows(NullPointerException.class, () -> new AbstractVocabulary() {
+      @Override
+      protected void addTokens() {
+        add(6, literal, symbol);
+      }
+    });
+
+    assertEquals(expectedMessage, exception.getMessage());
+  }
+
+
   @Test
   @DisplayName("toString() lists all token types with their literal names in ascending order")
   void vocabularyToString()

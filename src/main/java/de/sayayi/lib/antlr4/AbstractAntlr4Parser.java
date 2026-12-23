@@ -93,12 +93,14 @@ public abstract class AbstractAntlr4Parser
    * @param keepConsoleErrorListeners  {@code true} to keep ANTLR4's default console error listeners,
    *                                   {@code false} to remove them
    *
+   * @throws NullPointerException  if {@code syntaxErrorFormatter} is {@code null}
+   *
    * @since 0.5.3
    */
   protected AbstractAntlr4Parser(@NotNull SyntaxErrorFormatter syntaxErrorFormatter,
                                  boolean keepConsoleErrorListeners)
   {
-    this.syntaxErrorFormatter = syntaxErrorFormatter;
+    this.syntaxErrorFormatter = requireNonNull(syntaxErrorFormatter, "syntaxErrorFormatter must not be null");
     this.keepConsoleErrorListeners = keepConsoleErrorListeners;
   }
 
@@ -562,7 +564,7 @@ public abstract class AbstractAntlr4Parser
 
 
     private Builder(@NotNull String errorMessage) {
-      this.errorMessage = errorMessage;
+      this.errorMessage = requireNonNull(errorMessage, "errorMessage must not be null");
     }
 
 
@@ -627,7 +629,7 @@ public abstract class AbstractAntlr4Parser
 
 
     @Override
-    public @NotNull SyntaxErrorBuilder withCause(@NotNull Exception cause)
+    public @NotNull SyntaxErrorBuilder withCause(Exception cause)
     {
       this.cause = cause;
 

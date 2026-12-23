@@ -10,6 +10,7 @@ import org.antlr.v4.runtime.ConsoleErrorListener;
 import org.antlr.v4.runtime.Lexer;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
+import org.antlr.v4.runtime.misc.Pair;
 import org.antlr.v4.runtime.tree.TerminalNode;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -70,6 +71,47 @@ class AbstractAntlr4ParserTest
         () -> assertEquals(expectConsoleListener, lexer.getErrorListeners().contains(ConsoleErrorListener.INSTANCE)),
         () -> assertEquals(expectConsoleListener,
             parser.get().getErrorListeners().contains(ConsoleErrorListener.INSTANCE)));
+  }
+
+
+  @Test
+  @DisplayName("The constructor rejects a null syntax error formatter")
+  @SuppressWarnings("DataFlowIssue")
+  void nullSyntaxErrorFormatter()
+  {
+    final var exception = assertThrows(NullPointerException.class, () -> new AbstractAntlr4Parser(null) {});
+
+    assertEquals("syntaxErrorFormatter must not be null", exception.getMessage());
+  }
+
+
+  @Test
+  @DisplayName("syntaxError() rejects a null error message")
+  @SuppressWarnings("DataFlowIssue")
+  void nullErrorMessage()
+  {
+    final var exception = assertThrows(NullPointerException.class, () -> new AbstractAntlr4Parser() {
+      { syntaxError(null); }
+    });
+
+    assertEquals("errorMessage must not be null", exception.getMessage());
+  }
+
+
+  @Test
+  @DisplayName("A syntax error without a cause is reported with a null cause")
+  void reportWithoutCause()
+  {
+    final var token = new CommonToken(new Pair<>(null, fromString("[1]")), 0, 0, 0, 0);
+    token.setLine(1);
+
+    final var exception = assertThrows(SyntaxErrorException.class, () -> new AbstractAntlr4Parser() {
+      { syntaxError("failed").with(token).withCause(null).report(); }
+    });
+
+    assertAll(
+        () -> assertEquals("failed", exception.getErrorMessage()),
+        () -> assertNull(exception.getCause()));
   }
 
 

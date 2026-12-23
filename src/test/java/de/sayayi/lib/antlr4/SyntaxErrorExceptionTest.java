@@ -1,0 +1,70 @@
+package de.sayayi.lib.antlr4;
+
+import de.sayayi.lib.antlr4.syntax.SyntaxErrorException;
+import org.antlr.v4.runtime.CommonToken;
+import org.antlr.v4.runtime.Token;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+
+/**
+ * @author Jeroen Gremmen
+ * @since 0.7.1
+ */
+@DisplayName("Syntax error exception")
+class SyntaxErrorExceptionTest
+{
+  private static final Token TOKEN = new CommonToken(1, "x");
+
+
+  static Stream<Arguments> nullArgumentCases()
+  {
+    return Stream.of(
+        arguments(null, TOKEN, "formatted", "error", "startToken must not be null"),
+        arguments(TOKEN, null, "formatted", "error", "stopToken must not be null"),
+        arguments(TOKEN, TOKEN, null, "error", "formattedMessage must not be null"),
+        arguments(TOKEN, TOKEN, "formatted", null, "errorMessage must not be null"));
+  }
+
+
+  @ParameterizedTest(name = "{4}")
+  @MethodSource("nullArgumentCases")
+  @DisplayName("The constructor rejects null tokens and messages")
+  @SuppressWarnings("ThrowableNotThrown")
+  void nullArguments(Token startToken, Token stopToken, String formattedMessage, String errorMessage,
+                     String expectedMessage)
+  {
+    final var exception = assertThrows(NullPointerException.class,
+        () -> new SyntaxErrorException(startToken, stopToken, formattedMessage, errorMessage, null));
+
+    assertEquals(expectedMessage, exception.getMessage());
+  }
+
+
+  @Test
+  @DisplayName("The cause is optional and the message combines error message and formatted message")
+  void withoutCause()
+  {
+    final var exception = new SyntaxErrorException(TOKEN, TOKEN, "  x\n  ~\n", "error", null);
+
+    assertAll(
+        () -> assertNull(exception.getCause()),
+        () -> assertSame(TOKEN, exception.getStartToken()),
+        () -> assertSame(TOKEN, exception.getStopToken()),
+        () -> assertEquals("error", exception.getErrorMessage()),
+        () -> assertEquals("""
+            error
+
+              x
+              ~
+            """, exception.getMessage()));
+  }
+}

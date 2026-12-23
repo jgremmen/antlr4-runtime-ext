@@ -145,7 +145,7 @@ public interface SyntaxErrorBuilder
   /**
    * Provide a root cause for the syntax error.
    *
-   * @param cause  root cause exception
+   * @param cause  root cause exception, may be {@code null}
    *
    * @return  this builder instance, never {@code null}
    */

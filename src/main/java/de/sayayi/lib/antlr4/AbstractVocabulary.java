@@ -23,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static org.antlr.v4.runtime.Token.EOF;
 
@@ -89,6 +90,9 @@ public abstract class AbstractVocabulary implements Vocabulary
    * @param tokenType  token type; this is the number uniquely identifying a lexer or parser token
    * @param literal    literal representation of the token, not {@code null}
    * @param symbol     symbolic representation of the token, not {@code null}
+   *
+   * @throws IllegalStateException  if the vocabulary has been sealed
+   * @throws NullPointerException   if {@code literal} or {@code symbol} is {@code null}
    */
   @Contract(mutates = "this")
   protected void add(int tokenType, @NotNull String literal, @NotNull String symbol)
@@ -96,7 +100,9 @@ public abstract class AbstractVocabulary implements Vocabulary
     if (sealed)
       throw new IllegalStateException("vocabulary cannot be modified");
 
-    vocabulary.put(tokenType, new Name(literal, symbol));
+    vocabulary.put(tokenType, new Name(
+        requireNonNull(literal, "literal must not be null"),
+        requireNonNull(symbol, "symbol must not be null")));
   }
 
 
@@ -145,7 +151,7 @@ public abstract class AbstractVocabulary implements Vocabulary
    * @return  the display name for the token type, never {@code null}
    */
   @Override
-  public String getDisplayName(int tokenType)
+  public @NotNull String getDisplayName(int tokenType)
   {
     var name = vocabulary.get(tokenType);
     return name == null ? Integer.toString(tokenType) : name.literal();
