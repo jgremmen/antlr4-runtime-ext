@@ -1,7 +1,22 @@
 /*
- * Common conventions for Java library projects: Java 21 toolchain, sources and javadoc jars,
- * JUnit platform tests with test logging and reproducible jars with a common manifest.
+ * Copyright 2026 Jeroen Gremmen
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
+
+import buildlogic.GitCommitTimestamp
+
+
 plugins {
   id 'java-library'
   id 'com.adarshr.test-logger'
@@ -62,6 +77,12 @@ tasks.named('javadoc', Javadoc) {
 }
 
 
+// absent if git is not available: the build must also work without git (e.g. in CI containers)
+def commitTimestamp = providers.of(GitCommitTimestamp) {
+  parameters.workingDirectory = rootProject.layout.projectDirectory
+}
+
+
 tasks.withType(Jar).configureEach {
   reproducibleFileOrder = true
 
@@ -71,13 +92,13 @@ tasks.withType(Jar).configureEach {
         'Implementation-Vendor-Id': 'de.sayayi',
         'Implementation-Title': project.name,
         'Implementation-Version': providers.provider { project.version.toString() },
-        'Created-By': System.getProperty('java.version')
+        'Created-By': javaToolchains.compilerFor(java.toolchain).map { it.metadata.javaRuntimeVersion }
     )
-  }
 
-  // set at execution time: a value computed during configuration would be frozen by the configuration cache
-  doFirst { Jar jar ->
-    jar.manifest.attributes('Built-Date': new Date().format('yyyy-MM-dd HH:mm:ss'))
+    // the commit timestamp keeps the jar reproducible; the configuration cache tracks the value source
+    def builtDate = commitTimestamp.getOrNull()
+    if (builtDate != null)
+      attributes('Built-Date': builtDate)
   }
 
   metaInf {
