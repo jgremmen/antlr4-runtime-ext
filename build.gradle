@@ -26,6 +26,7 @@ dependencies {
   testCompileOnly libs.jetbrains.annotations
 
   testImplementation libs.junit.jupiter.api
+  testImplementation libs.junit.jupiter.params
   testRuntimeOnly libs.junit.jupiter.engine
 
   antlr libs.antlr4
