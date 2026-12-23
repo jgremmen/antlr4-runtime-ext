@@ -171,6 +171,10 @@ class GenericSyntaxErrorFormatterTest
     return Stream.of(
         arguments("tab size 0", (Executable)() -> new GenericSyntaxErrorFormatter(0, 0, 0, 0),
             IllegalArgumentException.class, "tabSize must be at least 1"),
+        arguments("negative lines before", (Executable)() -> new GenericSyntaxErrorFormatter(8, -1, 0, 0),
+            IllegalArgumentException.class, "showLinesBefore must be at least 0"),
+        arguments("negative lines after", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, -1, " "),
+            IllegalArgumentException.class, "showLinesAfter must be at least 0"),
         arguments("negative indent", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, -1),
             IllegalArgumentException.class, "indent must be at least 0"),
         arguments("null prefix", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, (String)null),
@@ -184,6 +188,22 @@ class GenericSyntaxErrorFormatterTest
   void invalidConfiguration(String description, Executable constructor, Class<? extends Exception> expectedType,
                             String expectedMessage) {
     assertEquals(expectedMessage, assertThrows(expectedType, constructor).getMessage());
+  }
+
+
+  @Test
+  @DisplayName("Context line counts beyond the input show all lines, even Integer.MAX_VALUE")
+  void maxContextLines()
+  {
+    final var startToken = createTokenWithLocation(586, 589, 7, 16);
+    final var stopToken = createTokenWithLocation(615, 618, 9, 22);
+    final var allLines = new GenericSyntaxErrorFormatter(8, 100, 100, 1).format(startToken, stopToken, null);
+
+    assertAll(
+        () -> assertTrue(allLines.startsWith(" 01: ")),
+        () -> assertTrue(allLines.contains("\n 14: ")),
+        () -> assertEquals(allLines, new GenericSyntaxErrorFormatter(8, Integer.MAX_VALUE, Integer.MAX_VALUE, 1)
+            .format(startToken, stopToken, null)));
   }
 
 

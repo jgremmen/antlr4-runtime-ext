@@ -85,11 +85,12 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * The indent parameter specifies how many spaces to prepend before each line of the formatted output.
    *
    * @param tabSize          the number of spaces to use when expanding tab characters, must be at least 1
-   * @param showLinesBefore  the number of context lines to show before the error line
-   * @param showLinesAfter   the number of context lines to show after the error line
+   * @param showLinesBefore  the number of context lines to show before the error line, must be non-negative
+   * @param showLinesAfter   the number of context lines to show after the error line, must be non-negative
    * @param indent           the number of spaces to indent the formatted output, must be non-negative
    *
-   * @throws IllegalArgumentException  if {@code tabSize} is less than 1 or {@code indent} is negative
+   * @throws IllegalArgumentException  if {@code tabSize} is less than 1 or {@code showLinesBefore},
+   *                                   {@code showLinesAfter} or {@code indent} is negative
    */
   public GenericSyntaxErrorFormatter(int tabSize, int showLinesBefore, int showLinesAfter, int indent) {
     this(tabSize, showLinesBefore, showLinesAfter, prefixFromIndent(indent));
@@ -103,21 +104,23 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * elements.
    *
    * @param tabSize          the number of spaces to use when expanding tab characters, must be at least 1
-   * @param showLinesBefore  the number of context lines to show before the error line
-   * @param showLinesAfter   the number of context lines to show after the error line
+   * @param showLinesBefore  the number of context lines to show before the error line, must be non-negative
+   * @param showLinesAfter   the number of context lines to show after the error line, must be non-negative
    * @param prefix           the string to prepend to each output line, not {@code null}
    *
-   * @throws IllegalArgumentException  if {@code tabSize} is less than 1
+   * @throws IllegalArgumentException  if {@code tabSize} is less than 1 or {@code showLinesBefore} or
+   *                                   {@code showLinesAfter} is negative
    * @throws NullPointerException      if {@code prefix} is {@code null}
    */
   public GenericSyntaxErrorFormatter(int tabSize, int showLinesBefore, int showLinesAfter, @NotNull String prefix)
   {
-    if (tabSize < 1)
+    if ((this.tabSize = tabSize) < 1)
       throw new IllegalArgumentException("tabSize must be at least 1");
+    if ((this.showLinesBefore = showLinesBefore) < 0)
+      throw new IllegalArgumentException("showLinesBefore must be at least 0");
+    if ((this.showLinesAfter = showLinesAfter) < 0)
+      throw new IllegalArgumentException("showLinesAfter must be at least 0");
 
-    this.tabSize = tabSize;
-    this.showLinesBefore = clamp(showLinesBefore, 0, 0x3fff_ffff);
-    this.showLinesAfter = clamp(showLinesAfter, 0, 0x3fff_ffff);
     this.prefix = requireNonNull(prefix, "prefix must not be null");
   }
 
@@ -162,7 +165,10 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     if (lines.length > 1 && lines[lines.length - 1].isEmpty() && stopLine0Based < lines.length - 1)
       lines = copyOf(lines, lines.length - 1);
 
-    final var formatStopLine0Based = min(stopLine0Based + showLinesAfter, lines.length - 1);
+    // stopLine0Based + showLinesAfter may overflow
+    final var formatStopLine0Based = stopLine0Based >= lines.length - 1 - showLinesAfter
+        ? lines.length - 1
+        : stopLine0Based + showLinesAfter;
 
     final var lineNumberFormatter = getLineNumberFormatter(lines.length, formatStopLine0Based + 1);
     final var lineNumberFormatLength = lineNumberFormatter.format(1, false).length();
