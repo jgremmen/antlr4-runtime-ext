@@ -72,6 +72,18 @@ class SyntaxErrorExceptionTest
   }
 
 
+  @Test
+  @DisplayName("The message consists of the error message only if the formatted message is empty")
+  void emptyFormattedMessage()
+  {
+    final var exception = new SyntaxErrorException(TOKEN, TOKEN, "", "error", null);
+
+    assertAll(
+        () -> assertEquals("", exception.getFormattedMessage()),
+        () -> assertEquals("error", exception.getMessage()));
+  }
+
+
   static Stream<Arguments> serializationCases()
   {
     return Stream.of(

@@ -107,13 +107,16 @@ public class SyntaxErrorException extends RuntimeException
    * Returns the complete error message including both the description and formatted location.
    * <p>
    * This method combines the plain error message with the visual representation of where the error occurred in the
-   * source, separated by blank lines. This provides the most complete error information for displaying to users.
+   * source, separated by a blank line. This provides the most complete error information for displaying to users.
+   * If the formatted message is empty, only the plain error message is returned.
    *
    * @return  the complete error message with visual error location, never {@code null}
    */
   @Override
-  public @NotNull String getMessage() {
-    return getErrorMessage() + "\n\n" + formattedMessage;
+  public @NotNull String getMessage()
+  {
+    final var errorMessage = getErrorMessage();
+    return formattedMessage.isEmpty() ? errorMessage : errorMessage + "\n\n" + formattedMessage;
   }
 
 
@@ -148,12 +151,12 @@ public class SyntaxErrorException extends RuntimeException
   /**
    * Returns a visual representation showing exactly where the syntax error occurred in the source.
    * <p>
-   * This formatted message includes a snippet of the source code with visual markers (like tildes) highlighting the
-   * exact position or range of the error. This makes it easy for users to locate and understand the problem.
+   * This formatted message includes a snippet of the source code with visual markers (carets by default) highlighting
+   * the exact position or range of the error. This makes it easy for users to locate and understand the problem.
    * For example:
    * <pre>
    *   { "test" : 12, bool: true }
-   *                  ~~~~
+   *                  ^^^^
    * </pre>
    *
    * @return  the formatted error location message, never {@code null}

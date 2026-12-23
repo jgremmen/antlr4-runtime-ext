@@ -156,16 +156,21 @@ public interface SyntaxErrorBuilder
   /**
    * Builds and throws a syntax error exception with all configured information.
    * <p>
-   * This method constructs a {@link SyntaxErrorException} using the start and stop tokens, optional cause, and
-   * generates a formatted error message showing the error location. Both start and stop tokens must be set before
+   * This method generates a formatted error message showing the error location and constructs an exception using the
+   * start and stop tokens, the error message and the optional cause. Both start and stop tokens must be set before
    * calling this method.
+   * <p>
+   * The type of the thrown exception depends on the implementation. The builder provided by
+   * {@link de.sayayi.lib.antlr4.AbstractAntlr4Parser AbstractAntlr4Parser} throws the exception returned by its
+   * {@code createException} method, which is a {@link SyntaxErrorException} by default.
    * <p>
    * <b>Note:</b> This method always throws an exception and never returns normally. No validation is performed on
    * token positions (e.g., whether start comes before stop), so ensure tokens are set correctly to get meaningful
    * error messages.
    *
    * @throws NullPointerException  if start or stop token has not been set
-   * @throws SyntaxErrorException  always thrown with the constructed error details
+   * @throws RuntimeException      always thrown with the constructed error details; a {@link SyntaxErrorException}
+   *                               unless the implementation creates a different exception
    */
   @Contract("-> fail")
   void report();
