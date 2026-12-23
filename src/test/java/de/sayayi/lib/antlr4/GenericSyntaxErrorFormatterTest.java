@@ -194,6 +194,8 @@ class GenericSyntaxErrorFormatterTest
         arguments(3, ' ', null, ": ", 42, " 42: "),
         arguments(2, '0', "[", "] ", 5, "[05] "),
         arguments(1, '0', null, null, 9, "9"),
+        arguments(10, ' ', null, null, Integer.MAX_VALUE, "2147483647"),
+        arguments(0, '0', "> ", null, 1234, "> "),
         arguments(0, '0', "> ", null, 3, "> "));
   }
 
@@ -210,6 +212,48 @@ class GenericSyntaxErrorFormatterTest
     assertAll(
         () -> assertEquals(expected, lineNumberFormatter.format(lineNumber, false)),
         () -> assertEquals(expected, lineNumberFormatter.format(lineNumber, true)));
+  }
+
+
+  static Stream<Arguments> invalidLineNumberWidthCases()
+  {
+    return Stream.of(arguments(-1), arguments(11));
+  }
+
+
+  @ParameterizedTest(name = "width {0}")
+  @MethodSource("invalidLineNumberWidthCases")
+  @DisplayName("DefaultLineNumberFormatter rejects a width outside 0..10")
+  void defaultLineNumberFormatterInvalidWidth(int width)
+  {
+    final var exception = assertThrows(IllegalArgumentException.class,
+        () -> new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, '0', null, ": "));
+
+    assertEquals("line number width must be in the range 0..10: " + width, exception.getMessage());
+  }
+
+
+  static Stream<Arguments> invalidLineNumberCases()
+  {
+    return Stream.of(
+        arguments(2, 123, "line number 123 has more than 2 digits"),
+        arguments(1, 10, "line number 10 has more than 1 digit"),
+        arguments(3, 0, "line number must be positive: 0"),
+        arguments(0, -5, "line number must be positive: -5"));
+  }
+
+
+  @ParameterizedTest(name = "[{index}] {2}")
+  @MethodSource("invalidLineNumberCases")
+  @DisplayName("DefaultLineNumberFormatter rejects line numbers that are not positive or do not fit its width")
+  void defaultLineNumberFormatterInvalidLineNumber(int width, int lineNumber, String expectedMessage)
+  {
+    final var lineNumberFormatter =
+        new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, '0', null, ": ");
+    final var exception =
+        assertThrows(IllegalArgumentException.class, () -> lineNumberFormatter.format(lineNumber, false));
+
+    assertEquals(expectedMessage, exception.getMessage());
   }
 
 

@@ -612,16 +612,22 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
      * Creates a line number formatter with the specified configuration.
      * <p>
      * The formatter pads line numbers to a fixed width using the padding character, and optionally adds prefix and
-     * suffix strings.
+     * suffix strings. A width of {@code 0} omits the line number, so that only the prefix and suffix are produced.
      *
      * @param lineNumberWidth  the width (number of digits) for the line number field, 0 to 10
      * @param paddingChar      the character to use for padding (typically '0' or ' ')
      * @param prefix           optional string to prepend before the line number, may be {@code null}
      * @param suffix           optional string to append after the line number, may be {@code null}
+     *
+     * @throws IllegalArgumentException  if {@code lineNumberWidth} is not in the range 0 to 10
      */
     public DefaultLineNumberFormatter(@Range(from = 0, to = 10) int lineNumberWidth, char paddingChar,
                                       String prefix, String suffix)
     {
+      //noinspection ConstantValue
+      if (lineNumberWidth < 0 || lineNumberWidth > 10)
+        throw new IllegalArgumentException("line number width must be in the range 0..10: " + lineNumberWidth);
+
       this.lineNumberWidth = lineNumberWidth;
       this.paddingChar = paddingChar;
 
@@ -648,15 +654,30 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
      * @param markedLine  {@code true} if this line contains an error marker (not used in default implementation)
      *
      * @return  the formatted line number with fixed length, never {@code null}
+     *
+     * @throws IllegalArgumentException  if {@code lineNumber} is not positive or, for a width other than {@code 0}, has
+     *                                   more digits than the configured width
      */
     @Override
     public @NotNull String format(@Range(from = 1, to = MAX_VALUE) int lineNumber, boolean markedLine)
     {
-      for(var n = lineNumberWidth; n-- > 0; lineNumber /= 10)
+      //noinspection ConstantValue
+      if (lineNumber < 1)
+        throw new IllegalArgumentException("line number must be positive: " + lineNumber);
+
+      var remaining = lineNumber;
+
+      for(var n = lineNumberWidth; n-- > 0; remaining /= 10)
       {
-        chars[prefixLength + n] = n < lineNumberWidth - 1 && lineNumber == 0
+        chars[prefixLength + n] = n < lineNumberWidth - 1 && remaining == 0
             ? paddingChar
-            : (char)((lineNumber % 10) + '0');
+            : (char)((remaining % 10) + '0');
+      }
+
+      if (lineNumberWidth > 0 && remaining != 0)
+      {
+        throw new IllegalArgumentException("line number " + lineNumber + " has more than " + lineNumberWidth +
+            " digit" + (lineNumberWidth == 1 ? "" : "s"));
       }
 
       return new String(chars);
