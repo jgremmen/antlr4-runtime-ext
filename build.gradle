@@ -15,7 +15,7 @@ version = libs.versions.antlr4.runtime.ext.get()
 
 dependencies {
   // java
-  implementation libs.antlr4.runtime
+  api libs.antlr4.runtime  // ANTLR types are part of the public API
 
   compileOnly libs.jetbrains.annotations
 

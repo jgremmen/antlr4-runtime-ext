@@ -15,9 +15,10 @@
  *       on deeply nested parse trees</li>
  * </ul>
  */
+@SuppressWarnings("requires-transitive-automatic")
 module de.sayayi.lib.antlr
 {
-  requires org.antlr.antlr4.runtime;
+  requires transitive org.antlr.antlr4.runtime;
 
   requires static org.jetbrains.annotations;
 
