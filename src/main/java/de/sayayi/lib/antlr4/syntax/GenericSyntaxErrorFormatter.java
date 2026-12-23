@@ -615,15 +615,35 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * This formatter produces line numbers with zero-padding (or other padding characters), optional prefix and suffix
    * strings. For example, it can format line numbers as "001: ", " 42: ", etc., with consistent width for proper
    * alignment.
+   * <p>
+   * This class is a helper for the syntax error formatting done by {@link GenericSyntaxErrorFormatter} and is not meant
+   * to be used outside of it. The formatter creates a new instance, by means of
+   * {@link GenericSyntaxErrorFormatter#getLineNumberFormatter(int, int) getLineNumberFormatter}, for each syntax error
+   * it formats. Subclasses of the formatter can return a different implementation or a subclass of this class to change
+   * how line numbers are formatted. The {@code protected} fields give such subclasses access to the configuration and
+   * the output buffer.
+   * <p>
+   * Instances are not thread-safe: {@link #format(int, boolean) format} writes the line number into the shared
+   * {@link #chars} buffer. An instance must therefore not be shared between threads.
    *
    * @author Jeroen Gremmen
    * @since 0.5.2
    */
   public static class DefaultLineNumberFormatter implements LineNumberFormatter
   {
+    /** Length of the prefix at the start of {@link #chars}. */
     protected final int prefixLength;
+
+    /**
+     * Output buffer holding the prefix, the line number field and the suffix. {@link #format(int, boolean) format}
+     * overwrites the line number field on each call.
+     */
     protected final char[] chars;
+
+    /** Width of the line number field in {@link #chars}, in digits. */
     protected final int lineNumberWidth;
+
+    /** Character used to pad line numbers that have fewer digits than {@link #lineNumberWidth}. */
     protected final char paddingChar;
 
 
