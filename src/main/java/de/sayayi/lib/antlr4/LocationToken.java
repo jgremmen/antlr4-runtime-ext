@@ -49,20 +49,31 @@ public class LocationToken implements Token
    * <p>
    * The token's position is derived from the start token of the context, while the stop index
    * is taken from the context's stop token.
+   * <p>
+   * A context that did not match any input has no stop token, or a stop token preceding its start token (ANTLR sets
+   * the stop token to the token before the rule). For such a context, the location token covers no characters: it is
+   * located at the start token and its stop index is {@code startIndex - 1}, like an ANTLR {@link Token#EOF EOF}
+   * token, so {@link #getText()} returns an empty string.
    *
    * @param ctx  the parser rule context to extract location information from, not {@code null}
+   *
+   * @throws IllegalArgumentException  if {@code ctx} has no start token
    *
    * @since 0.7.1
    */
   public LocationToken(@NotNull ParserRuleContext ctx)
   {
     final var start = ctx.getStart();
+    if (start == null)
+      throw new IllegalArgumentException("parser rule context has no start token");
+
+    final var stop = ctx.getStop();
 
     this.inputStream = start.getInputStream();
     this.line = start.getLine();
     this.charPositionInLine = start.getCharPositionInLine();
     this.startIndex = start.getStartIndex();
-    this.stopIndex = ctx.getStop().getStopIndex();
+    this.stopIndex = stop == null || stop.getStopIndex() < startIndex ? startIndex - 1 : stop.getStopIndex();
   }
 
 

@@ -1,0 +1,83 @@
+package de.sayayi.lib.antlr4;
+
+import org.antlr.v4.runtime.CharStream;
+import org.antlr.v4.runtime.CommonTokenFactory;
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.Token;
+import org.antlr.v4.runtime.misc.Pair;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
+
+import static org.antlr.v4.runtime.CharStreams.fromString;
+import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+
+/**
+ * @author Jeroen Gremmen
+ * @since 0.7.1
+ */
+@DisplayName("Location token")
+class LocationTokenTest
+{
+  private static final CharStream INPUT = fromString("{\"a\": 1}");
+
+
+  static Stream<Arguments> parserRuleContextCases()
+  {
+    return Stream.of(
+        arguments("multiple tokens", token(0, 0), token(7, 7), 0, 7, "{\"a\": 1}"),
+        arguments("single token", token(1, 3), token(1, 3), 1, 3, "\"a\""),
+        arguments("no stop token", token(1, 3), null, 1, 0, ""),
+        arguments("stop token before start token", token(6, 6), token(4, 4), 6, 5, ""));
+  }
+
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("parserRuleContextCases")
+  @DisplayName("Context location spans from the start token to the stop token, or is empty if nothing was matched")
+  void fromParserRuleContext(String description, Token start, Token stop, int expectedStartIndex,
+                             int expectedStopIndex, String expectedText)
+  {
+    final var ctx = new ParserRuleContext();
+    ctx.start = start;
+    ctx.stop = stop;
+
+    final var locationToken = new LocationToken(ctx);
+
+    assertAll(
+        () -> assertEquals(1, locationToken.getLine()),
+        () -> assertEquals(start.getCharPositionInLine(), locationToken.getCharPositionInLine()),
+        () -> assertEquals(expectedStartIndex, locationToken.getStartIndex()),
+        () -> assertEquals(expectedStopIndex, locationToken.getStopIndex()),
+        () -> assertEquals(expectedText, locationToken.getText()));
+  }
+
+
+  @Test
+  @DisplayName("Context without start token is rejected with IllegalArgumentException")
+  void fromParserRuleContextWithoutStartToken()
+  {
+    final var ctx = new ParserRuleContext();
+    ctx.stop = token(1, 3);
+
+    assertThrows(IllegalArgumentException.class, () -> new LocationToken(ctx));
+  }
+
+
+  private static @NotNull Token token(int startIndex, int stopIndex)
+  {
+    // single line input: the char position in line equals the start index
+    return CommonTokenFactory.DEFAULT.create(new Pair<>(null, INPUT), 0, null,
+        DEFAULT_CHANNEL, startIndex, stopIndex, 1, startIndex);
+  }
+}
