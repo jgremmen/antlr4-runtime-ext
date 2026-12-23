@@ -18,6 +18,8 @@ import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -71,6 +73,45 @@ class LocationTokenTest
     ctx.stop = token(1, 3);
 
     assertThrows(IllegalArgumentException.class, () -> new LocationToken(ctx));
+  }
+
+
+  @Test
+  @DisplayName("Location token created from a source position reports it and constant values for other properties")
+  void fromSourcePosition()
+  {
+    final var locationToken = new LocationToken(INPUT, 1, 1, 1, 3);
+
+    assertAll(
+        () -> assertSame(INPUT, locationToken.getInputStream()),
+        () -> assertEquals(1, locationToken.getLine()),
+        () -> assertEquals(1, locationToken.getCharPositionInLine()),
+        () -> assertEquals(1, locationToken.getStartIndex()),
+        () -> assertEquals(3, locationToken.getStopIndex()),
+        () -> assertEquals("\"a\"", locationToken.getText()),
+        () -> assertEquals(Token.INVALID_TYPE, locationToken.getType()),
+        () -> assertEquals(DEFAULT_CHANNEL, locationToken.getChannel()),
+        () -> assertEquals(-1, locationToken.getTokenIndex()),
+        () -> assertNull(locationToken.getTokenSource()));
+  }
+
+
+  static Stream<Arguments> toStringCases()
+  {
+    return Stream.of(
+        arguments("{\"a\": 1}", 1, 3, "[@-1,1:3='\"a\"',1:1]"),
+        arguments("a\n\tb\r", 0, 4, "[@-1,0:4='a\\n\\tb\\r',1:0]"));
+  }
+
+
+  @ParameterizedTest(name = "{3}")
+  @MethodSource("toStringCases")
+  @DisplayName("toString() shows index range, escaped text and position like CommonToken")
+  void locationTokenToString(String input, int startIndex, int stopIndex, String expected)
+  {
+    final var locationToken = new LocationToken(fromString(input), 1, startIndex, startIndex, stopIndex);
+
+    assertEquals(expected, locationToken.toString());
   }
 
 

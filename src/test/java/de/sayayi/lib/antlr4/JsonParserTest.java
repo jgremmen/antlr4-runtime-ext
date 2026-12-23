@@ -211,6 +211,54 @@ class JsonParserTest
 
 
   @Test
+  @DisplayName("Valid JSON is parsed and walked without error and the extracted context is returned")
+  void parseValidJson()
+  {
+    final var json = compiler.parseJson("""
+        {
+          "a": [1, -2.5e3, true, false, null],
+          "b": {},
+          "c": "text"
+        }
+        """);
+
+    assertEquals("{\"a\":[1,-2.5e3,true,false,null],\"b\":{},\"c\":\"text\"}", json.value().getText());
+  }
+
+
+  @Test
+  @DisplayName("Missing token is reported at the token following the expected location")
+  void parserErrorMissingToken()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("{\"a\" 1}"));
+
+    assertEquals("""
+          {"a" 1}
+               ~
+        """, exception.getFormattedMessage());
+    assertEquals("missing ':' at '1'", exception.getErrorMessage());
+    assertNull(exception.getCause());
+  }
+
+
+  @Test
+  @DisplayName("Error reported by a listener for a parser rule context marks the complete context")
+  void listenerErrorForContext()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("{\"toolong\": 1}"));
+
+    assertEquals("""
+          {"toolong": 1}
+           ~~~~~~~~~~~~
+        """, exception.getFormattedMessage());
+    assertEquals("key must not be longer than 4 characters", exception.getErrorMessage());
+    assertNull(exception.getCause());
+  }
+
+
+  @Test
   @DisplayName("No viable alternative")
   void parserErrorNoViableAlternative()
   {

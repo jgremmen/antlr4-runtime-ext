@@ -6,7 +6,6 @@ import de.sayayi.lib.antlr4.walker.Walker;
 import org.antlr.v4.runtime.BufferedTokenStream;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.Vocabulary;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import static de.sayayi.lib.antlr4.JSONParser.*;
@@ -53,9 +52,8 @@ final class JsonTestCompiler extends AbstractAntlr4Parser
   }
 
 
-  @Contract(pure = true)
-  public void parseJson(@NotNull String text) {
-    parse(new Lexer(text), Parser::new, JSONParser::json, new Listener(), ctx -> null);
+  public @NotNull JsonContext parseJson(@NotNull String text) {
+    return parse(new Lexer(text), Parser::new, JSONParser::json, new Listener(), ctx -> ctx);
   }
 
 
@@ -119,8 +117,9 @@ final class JsonTestCompiler extends AbstractAntlr4Parser
     @Override
     public void exitPair(PairContext ctx)
     {
-      if (ctx.STRING().getText().length() > 4)
-        syntaxError("string too long").with(ctx).report();
+      // key length without the enclosing quotes
+      if (ctx.STRING().getText().length() - 2 > 4)
+        syntaxError("key must not be longer than 4 characters").with(ctx).report();
     }
   }
 }

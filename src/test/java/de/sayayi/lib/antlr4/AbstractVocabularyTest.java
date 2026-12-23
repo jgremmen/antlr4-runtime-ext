@@ -1,0 +1,101 @@
+package de.sayayi.lib.antlr4;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
+
+import static org.antlr.v4.runtime.Token.EOF;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+
+/**
+ * @author Jeroen Gremmen
+ * @since 0.7.1
+ */
+@DisplayName("Abstract vocabulary")
+class AbstractVocabularyTest
+{
+  private static final AbstractVocabulary VOCABULARY = new AbstractVocabulary() {
+    @Override
+    protected void addTokens()
+    {
+      add(1, "'while'", "WHILE");
+      add(2, "<number>", "NUMBER");
+      add(5, "'-'", "DASH");
+      add(2, "<integer>", "INTEGER");  // overwrites token type 2
+    }
+  };
+
+
+  static Stream<Arguments> tokenNameCases()
+  {
+    return Stream.of(
+        arguments(EOF, "<EOF>", "EOF", "<EOF>"),
+        arguments(1, "'while'", "WHILE", "'while'"),
+        arguments(2, "<integer>", "INTEGER", "<integer>"),
+        arguments(5, "'-'", "DASH", "'-'"),
+        arguments(3, null, null, "3"));
+  }
+
+
+  @ParameterizedTest(name = "token type {0}")
+  @MethodSource("tokenNameCases")
+  @DisplayName("Token names are taken from the last registration, unknown token types have a numeric display name")
+  void tokenNames(int tokenType, String expectedLiteral, String expectedSymbol, String expectedDisplayName)
+  {
+    assertAll(
+        () -> assertEquals(expectedLiteral, VOCABULARY.getLiteralName(tokenType)),
+        () -> assertEquals(expectedSymbol, VOCABULARY.getSymbolicName(tokenType)),
+        () -> assertEquals(expectedDisplayName, VOCABULARY.getDisplayName(tokenType)));
+  }
+
+
+  @Test
+  @DisplayName("getMaxTokenType() returns the highest registered token type")
+  void maxTokenType() {
+    assertEquals(5, VOCABULARY.getMaxTokenType());
+  }
+
+
+  @Test
+  @DisplayName("The default EOF token names can be overwritten in addTokens()")
+  void overwriteEOF()
+  {
+    final var vocabulary = new AbstractVocabulary() {
+      @Override
+      protected void addTokens() {
+        add(EOF, "<end of input>", "END");
+      }
+    };
+
+    assertAll(
+        () -> assertEquals("<end of input>", vocabulary.getLiteralName(EOF)),
+        () -> assertEquals("END", vocabulary.getSymbolicName(EOF)),
+        () -> assertEquals(EOF, vocabulary.getMaxTokenType()));
+  }
+
+
+  @Test
+  @DisplayName("Adding a token after construction is rejected with IllegalStateException")
+  void sealedAfterConstruction()
+  {
+    final var exception = assertThrows(IllegalStateException.class, () -> VOCABULARY.add(6, "'+'", "PLUS"));
+
+    assertEquals("vocabulary cannot be modified", exception.getMessage());
+    assertNull(VOCABULARY.getLiteralName(6));
+  }
+
+
+  @Test
+  @DisplayName("toString() lists all token types with their literal names in ascending order")
+  void vocabularyToString()
+  {
+    assertEquals("Vocabulary[{token=-1,literal=<EOF>},{token=1,literal='while'},{token=2,literal=<integer>}," +
+        "{token=5,literal='-'}]", VOCABULARY.toString());
+  }
+}

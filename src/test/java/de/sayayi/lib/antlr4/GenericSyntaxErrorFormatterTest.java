@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -26,6 +27,7 @@ import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.CharStreams.fromStream;
 import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -160,6 +162,54 @@ class GenericSyntaxErrorFormatterTest
 
     assertTrue(exception.getMessage().contains(expectedMessagePart),
         () -> "unexpected message: " + exception.getMessage());
+  }
+
+
+  static Stream<Arguments> invalidConfigurationCases()
+  {
+    return Stream.of(
+        arguments("tab size 0", (Executable)() -> new GenericSyntaxErrorFormatter(0, 0, 0, 0),
+            IllegalArgumentException.class, "tabSize must be at least 1"),
+        arguments("negative indent", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, -1),
+            IllegalArgumentException.class, "indent must be at least 0"),
+        arguments("null prefix", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, (String)null),
+            NullPointerException.class, "prefix must not be null"));
+  }
+
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidConfigurationCases")
+  @DisplayName("Constructor rejects an invalid configuration with a descriptive exception")
+  void invalidConfiguration(String description, Executable constructor, Class<? extends Exception> expectedType,
+                            String expectedMessage) {
+    assertEquals(expectedMessage, assertThrows(expectedType, constructor).getMessage());
+  }
+
+
+  static Stream<Arguments> lineNumberFormatCases()
+  {
+    return Stream.of(
+        arguments(3, '0', null, ": ", 7, "007: "),
+        arguments(3, '0', null, ": ", 100, "100: "),
+        arguments(3, ' ', null, ": ", 42, " 42: "),
+        arguments(2, '0', "[", "] ", 5, "[05] "),
+        arguments(1, '0', null, null, 9, "9"),
+        arguments(0, '0', "> ", null, 3, "> "));
+  }
+
+
+  @ParameterizedTest(name = "[{index}] \"{5}\"")
+  @MethodSource("lineNumberFormatCases")
+  @DisplayName("DefaultLineNumberFormatter pads the line number to its width and adds prefix and suffix")
+  void defaultLineNumberFormatter(int width, char paddingChar, String prefix, String suffix, int lineNumber,
+                                  String expected)
+  {
+    final var lineNumberFormatter =
+        new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, paddingChar, prefix, suffix);
+
+    assertAll(
+        () -> assertEquals(expected, lineNumberFormatter.format(lineNumber, false)),
+        () -> assertEquals(expected, lineNumberFormatter.format(lineNumber, true)));
   }
 
 
