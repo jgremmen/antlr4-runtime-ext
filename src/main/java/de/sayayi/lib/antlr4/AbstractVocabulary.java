@@ -33,10 +33,10 @@ import static org.antlr.v4.runtime.Token.EOF;
  * <p>
  * Example:
  * <pre>
- *   public MyVocabulary extends AbstractVocabulary
+ *   public class MyVocabulary extends AbstractVocabulary
  *   {
  *     &#x40;Override
- *     protected addTokens()
+ *     protected void addTokens()
  *     {
  *       add(1, "'while'", "WHILE");
  *       add(2, "&lt;number&gt;", "NUMBER");
@@ -79,6 +79,11 @@ public abstract class AbstractVocabulary implements Vocabulary
   /**
    * This method is invoked by the constructor and is meant for implementing classes to
    * {@link #add(int, String, String) add} tokens to the vocabulary.
+   * <p>
+   * As this method is called from the {@link #AbstractVocabulary() constructor} of this class, it runs before the
+   * subclass's field initializers and constructor body. Implementations must therefore not depend on instance fields
+   * or constructor arguments of the subclass: such fields are still {@code null}, {@code 0} or {@code false} when this
+   * method runs. Use constants or static data instead.
    */
   protected abstract void addTokens();
 
