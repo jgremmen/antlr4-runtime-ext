@@ -19,6 +19,11 @@ import org.antlr.v4.runtime.Token;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+
 import static java.util.Objects.requireNonNull;
 
 
@@ -34,6 +39,11 @@ import static java.util.Objects.requireNonNull;
  *   <li>A plain error message describing what went wrong</li>
  *   <li>A formatted message showing the error location in context with visual markers</li>
  * </ul>
+ * <p>
+ * This exception is not serializable, although {@link RuntimeException} is: its tokens refer to ANTLR input streams
+ * and token sources, and its cause usually refers to the recognizer and the parse tree. Any attempt to serialize or
+ * deserialize it, or a subclass, fails with a {@link NotSerializableException}. To pass a syntax error on, transfer
+ * the information it is needed for, e.g. {@link #getErrorMessage()} and {@link #getFormattedMessage()}.
  *
  * @see de.sayayi.lib.antlr4.AbstractAntlr4Parser#createException(Token, Token, String, String, Exception)
  *      AbstractAntlr4Parser#createException(Token, Token, String, String, Exception)
@@ -45,6 +55,9 @@ import static java.util.Objects.requireNonNull;
 @SuppressWarnings("JavadocReference")
 public class SyntaxErrorException extends RuntimeException
 {
+  @Serial
+  private static final long serialVersionUID = 1L;
+
   private final Token startToken;
   private final Token stopToken;
   private final String formattedMessage;
@@ -150,5 +163,25 @@ public class SyntaxErrorException extends RuntimeException
   @Contract(pure = true)
   public @NotNull String getFormattedMessage() {
     return formattedMessage;
+  }
+
+
+  @Serial
+  private void writeObject(ObjectOutputStream out) throws NotSerializableException {
+    throw notSerializable();
+  }
+
+
+  @Serial
+  private void readObject(ObjectInputStream in) throws NotSerializableException {
+    throw notSerializable();
+  }
+
+
+  @Contract(pure = true)
+  private @NotNull NotSerializableException notSerializable()
+  {
+    return new NotSerializableException(getClass().getName() +
+        " is not serializable, as it refers to ANTLR tokens, input streams and recognizers");
   }
 }

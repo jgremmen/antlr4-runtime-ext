@@ -9,6 +9,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.ByteArrayOutputStream;
+import java.io.NotSerializableException;
+import java.io.ObjectOutputStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -66,5 +69,26 @@ class SyntaxErrorExceptionTest
               x
               ~
             """, exception.getMessage()));
+  }
+
+
+  static Stream<Arguments> serializationCases()
+  {
+    return Stream.of(
+        arguments("SyntaxErrorException", new SyntaxErrorException(TOKEN, TOKEN, "x", "error", null)),
+        arguments("subclass", new SyntaxErrorException(TOKEN, TOKEN, "x", "error", null) {}));
+  }
+
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("serializationCases")
+  @DisplayName("Serialization is rejected with a NotSerializableException naming the exception class")
+  void serializationRejected(String description, SyntaxErrorException syntaxErrorException)
+  {
+    final var exception = assertThrows(NotSerializableException.class,
+        () -> new ObjectOutputStream(new ByteArrayOutputStream()).writeObject(syntaxErrorException));
+
+    assertEquals(syntaxErrorException.getClass().getName() +
+        " is not serializable, as it refers to ANTLR tokens, input streams and recognizers", exception.getMessage());
   }
 }
