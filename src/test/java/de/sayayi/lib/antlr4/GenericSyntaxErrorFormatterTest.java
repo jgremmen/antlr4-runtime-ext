@@ -29,6 +29,7 @@ import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -257,10 +258,81 @@ class GenericSyntaxErrorFormatterTest
   }
 
 
+  @Test
+  @DisplayName("Subclasses in other packages can create locations at arbitrary positions")
+  void customLocations()
+  {
+    val formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1) {
+      @Override
+      protected @NotNull Location getStartLocation(@NotNull Token startToken)
+      {
+        final var location = new Location(startToken);
+        return new Location(location.line(), location.charPositionInLine() + 3);
+      }
+
+      @Override
+      protected @NotNull Location getStopLocation(@NotNull Token stopToken) {
+        return new Location(stopToken);  // first character of the stop token only
+      }
+    };
+    val msg = formatter.format(
+        createTokenWithLocation(99, 104, 2, 3),
+        createTokenWithLocation(122, 129, 2, 26), null);
+
+    assertEquals("""
+        \
+         2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
+                  ^^^^^^^^^^^^^^^^^^^^^
+        """, msg);
+  }
+
+
+  @Test
+  @DisplayName("Location is a value type whose ordering is consistent with equals")
+  void locationValueType() {
+    new LocationAssertions().verify();
+  }
+
+
   @Contract(pure = true)
   private @NotNull Token createTokenWithLocation(int startIndex, int stopIndex, int line, int charPositionInLine)
   {
     return CommonTokenFactory.DEFAULT.create(new Pair<>(null, inputStream), 0, null,
         DEFAULT_CHANNEL, startIndex, stopIndex, line, charPositionInLine);
+  }
+
+
+  /**
+   * {@code Location} is a protected nested type: it is only accessible from within a subclass.
+   */
+  private static final class LocationAssertions extends GenericSyntaxErrorFormatter
+  {
+    private LocationAssertions() {
+      super(8, 0, 0, 0);
+    }
+
+
+    private void verify()
+    {
+      final var location = new Location(2, 5);
+      final var token = new CommonToken(1, "x");
+      token.setLine(2);
+      token.setCharPositionInLine(5);
+
+      assertAll(
+          () -> assertEquals(2, location.line()),
+          () -> assertEquals(5, location.charPositionInLine()),
+          () -> assertEquals(location, new Location(token)),
+          () -> assertEquals(location.hashCode(), new Location(token).hashCode()),
+          () -> assertEquals(0, location.compareTo(new Location(2, 5))),
+          () -> assertTrue(location.compareTo(new Location(2, 6)) < 0),
+          () -> assertTrue(location.compareTo(new Location(1, 9)) > 0),
+          () -> assertTrue(location.compareTo(new Location(3, 0)) < 0),
+          () -> assertTrue(location.isValid()),
+          () -> assertFalse(new Location(0, 5).isValid()),
+          () -> assertFalse(new Location(2, -1).isValid()),
+          () -> assertEquals("Location(line=2,pos=6)", location.toString()),
+          () -> assertEquals("Location(<invalid>)", new Location(0, 0).toString()));
+    }
   }
 }

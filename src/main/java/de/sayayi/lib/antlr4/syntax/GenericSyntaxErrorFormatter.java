@@ -410,7 +410,8 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
   @Contract(pure = true)
   protected @NotNull Location getStopLocation(@NotNull Token stopToken)
   {
-    final var endLocation = new Location(stopToken);
+    var line = stopToken.getLine();
+    var charPositionInLine = stopToken.getCharPositionInLine();
 
     if (stopToken.getType() != EOF)
     {
@@ -430,17 +431,17 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
           {
             if (c == '\n')
             {
-              endLocation.line++;
-              endLocation.charPositionInLine = 0;
+              line++;
+              charPositionInLine = 0;
             }
             else
-              endLocation.charPositionInLine++;
+              charPositionInLine++;
           }
         }
       }
     }
 
-    return endLocation;
+    return new Location(line, charPositionInLine);
   }
 
 
@@ -491,13 +492,26 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
   /**
    * Represents a position in the source code defined by a line number and character offset.
    * <p>
-   * Instances are used internally by the formatter to track where errors start and end, and to correctly position
-   * visual markers in the formatted output.
+   * Instances are used by the formatter to track where errors start and end, and to correctly position visual markers
+   * in the formatted output. Subclasses can create locations at arbitrary positions when overriding
+   * {@link #getStartLocation(Token)} or {@link #getStopLocation(Token)}.
+   * <p>
+   * Locations are ordered by line number first and then by character position, consistent with {@code equals}.
+   *
+   * @param line                the line number, starting at 1; a smaller value makes the location invalid
+   * @param charPositionInLine  the character position in the line, in code points and starting at 0; a negative value
+   *                            makes the location invalid
    */
-  protected static final class Location implements Comparable<Location>
+  protected record Location(int line, int charPositionInLine) implements Comparable<Location>
   {
-    private int line;
-    private int charPositionInLine;
+    /**
+     * Creates a location with the given line number and character position.
+     *
+     * @param line                the line number, starting at 1
+     * @param charPositionInLine  the character position in the line, in code points and starting at 0
+     */
+    public Location {
+    }
 
 
     /**
@@ -505,10 +519,8 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
      *
      * @param token  the token to extract position information from, not {@code null}
      */
-    protected Location(@NotNull Token token)
-    {
-      line = token.getLine();
-      charPositionInLine = token.getCharPositionInLine();
+    public Location(@NotNull Token token) {
+      this(token.getLine(), token.getCharPositionInLine());
     }
 
 
@@ -517,7 +529,8 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
      *
      * @return  {@code true} if the line number is at least 1 and the character position is non-negative
      */
-    boolean isValid() {
+    @Contract(pure = true)
+    public boolean isValid() {
       return line >= 1 && charPositionInLine >= 0;
     }
 
@@ -533,8 +546,8 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     @Override
     public int compareTo(@NotNull Location location)
     {
-      return line < location.line ? -1 : line > location.line ? 1 :
-          Integer.compare(charPositionInLine, location.charPositionInLine);
+      final var cmp = Integer.compare(line, location.line);
+      return cmp != 0 ? cmp : Integer.compare(charPositionInLine, location.charPositionInLine);
     }
 
 
@@ -544,7 +557,7 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
      * @return  a string describing the line and position, or an indication that the location is invalid
      */
     @Override
-    public String toString()
+    public @NotNull String toString()
     {
       if (isValid())
         return "Location(line=" + line + ",pos=" + (charPositionInLine + 1) + ')';
