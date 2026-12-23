@@ -54,6 +54,12 @@ import static org.antlr.v4.runtime.Token.EOF;
  * tokens must provide an input stream ({@link Token#getInputStream()}) and originate from the same input stream. Tokens
  * created by an ANTLR lexer always do so.
  * <p>
+ * The input stream must also provide random access to the complete input, as the streams created by
+ * {@link org.antlr.v4.runtime.CharStreams CharStreams} do. Streams that only buffer part of the input, like
+ * {@link org.antlr.v4.runtime.UnbufferedCharStream UnbufferedCharStream}, are not supported.
+ * <p>
+ * Tokens or input streams that do not meet these requirements are rejected with an exception.
+ * <p>
  * Example output:
  * <pre>
  * 5: { "test" : 12, bool: true }
@@ -123,10 +129,12 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * visual markers indicating where the error occurred. The error can span a single token or multiple tokens across
    * lines.
    * <p>
-   * The source lines are read from the input stream of the tokens, so both tokens must provide the same input stream.
+   * The source lines are read from the input stream of the tokens, so both tokens must provide the same input stream,
+   * and that stream must provide random access to the complete input.
    *
-   * @throws IllegalArgumentException  if {@code startToken} or {@code stopToken} has no input stream, or if both tokens
-   *                                   originate from different input streams
+   * @throws IllegalArgumentException  if {@code startToken} or {@code stopToken} has no input stream, if both tokens
+   *                                   originate from different input streams, or if the input stream does not provide
+   *                                   access to the complete input (e.g. an unbuffered stream)
    */
   @Override
   public @NotNull String format(@NotNull Token startToken, @NotNull Token stopToken, Exception cause)
@@ -138,6 +146,7 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
           " originate from different input streams");
     }
 
+    final var input = getCompleteInput(inputStream);
     final var startStopLocation = getStartStopLocation(startToken, stopToken);
     if (startStopLocation == null)
       return formatForMissingTokenLocation(cause);
@@ -147,9 +156,7 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     final var startLine0Based = startLocation.line - 1;
     final var stopLine0Based = stopLocation.line - 1;
 
-    var lines = inputStream
-        .getText(Interval.of(0, inputStream.size() - 1))
-        .split("\r?\n", -1);
+    var lines = input.split("\r?\n", -1);
 
     // the empty "line" following a trailing line break is only relevant if the error is located on it (e.g. EOF)
     if (lines.length > 1 && lines[lines.length - 1].isEmpty() && stopLine0Based < lines.length - 1)
@@ -226,6 +233,19 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     }
 
     return inputStream;
+  }
+
+
+  @Contract(pure = true)
+  private static @NotNull String getCompleteInput(@NotNull CharStream inputStream)
+  {
+    try {
+      return inputStream.getText(Interval.of(0, inputStream.size() - 1));
+    } catch(UnsupportedOperationException ex) {
+      throw new IllegalArgumentException("input stream " + inputStream.getClass().getName() + " (source " +
+          inputStream.getSourceName() + ") does not provide access to the complete input; the syntax error " +
+          "formatter requires an input stream with random access, as created by CharStreams", ex);
+    }
   }
 
 
