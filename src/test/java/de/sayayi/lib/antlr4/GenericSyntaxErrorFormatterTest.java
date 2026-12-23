@@ -1,12 +1,7 @@
 package de.sayayi.lib.antlr4;
 
 import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter;
-import lombok.val;
-import org.antlr.v4.runtime.CharStream;
-import org.antlr.v4.runtime.CommonToken;
-import org.antlr.v4.runtime.CommonTokenFactory;
-import org.antlr.v4.runtime.Token;
-import org.antlr.v4.runtime.UnbufferedCharStream;
+import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.misc.Pair;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -23,17 +18,14 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.stream.Stream;
 
+import static java.lang.Integer.MAX_VALUE;
 import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.CharStreams.fromStream;
 import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 
 @TestInstance(PER_CLASS)
@@ -56,8 +48,8 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Format a single error line without context")
   void format1LineNoContext()
   {
-    val formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1);
-    val msg = formatter.format(
+    final var formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1);
+    final var msg = formatter.format(
         createTokenWithLocation(99, 104, 2, 3),
         createTokenWithLocation(122, 129, 2, 26), null);
 
@@ -73,8 +65,8 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Format a single error line with context")
   void format1LineWithContext()
   {
-    val formatter = new GenericSyntaxErrorFormatter(8, 2, 1, 2);
-    val msg = formatter.format(
+    final var formatter = new GenericSyntaxErrorFormatter(8, 2, 1, 2);
+    final var msg = formatter.format(
         createTokenWithLocation(99, 104, 2, 3),
         createTokenWithLocation(122, 129, 2, 26), null);
 
@@ -92,8 +84,8 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Format a single error line with context and prefix")
   void format1LineWithContextAndPrefix()
   {
-    val formatter = new GenericSyntaxErrorFormatter(8, 2, 1, "> ");
-    val msg = formatter.format(
+    final var formatter = new GenericSyntaxErrorFormatter(8, 2, 1, "> ");
+    final var msg = formatter.format(
         createTokenWithLocation(99, 104, 2, 3),
         createTokenWithLocation(122, 129, 2, 26), null);
 
@@ -111,8 +103,8 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Format 3 error lines with context")
   void format3LineWithContext()
   {
-    val formatter = new GenericSyntaxErrorFormatter(8, 1, 1, " ");
-    val msg = formatter.format(
+    final var formatter = new GenericSyntaxErrorFormatter(8, 1, 1, " ");
+    final var msg = formatter.format(
         createTokenWithLocation(586, 589, 7, 16),
         createTokenWithLocation(615, 618, 9, 22), null);
 
@@ -166,6 +158,7 @@ class GenericSyntaxErrorFormatterTest
   }
 
 
+  @SuppressWarnings("DataFlowIssue")
   static Stream<Arguments> invalidConfigurationCases()
   {
     return Stream.of(
@@ -177,7 +170,7 @@ class GenericSyntaxErrorFormatterTest
             IllegalArgumentException.class, "showLinesAfter must be at least 0"),
         arguments("negative indent", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, -1),
             IllegalArgumentException.class, "indent must be at least 0"),
-        arguments("null prefix", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, (String)null),
+        arguments("null prefix", (Executable)() -> new GenericSyntaxErrorFormatter(8, 0, 0, null),
             NullPointerException.class, "prefix must not be null"));
   }
 
@@ -202,7 +195,7 @@ class GenericSyntaxErrorFormatterTest
     assertAll(
         () -> assertTrue(allLines.startsWith(" 01: ")),
         () -> assertTrue(allLines.contains("\n 14: ")),
-        () -> assertEquals(allLines, new GenericSyntaxErrorFormatter(8, Integer.MAX_VALUE, Integer.MAX_VALUE, 1)
+        () -> assertEquals(allLines, new GenericSyntaxErrorFormatter(8, MAX_VALUE, MAX_VALUE, 1)
             .format(startToken, stopToken, null)));
   }
 
@@ -215,7 +208,7 @@ class GenericSyntaxErrorFormatterTest
         arguments(3, ' ', null, ": ", 42, " 42: "),
         arguments(2, '0', "[", "] ", 5, "[05] "),
         arguments(1, '0', null, null, 9, "9"),
-        arguments(10, ' ', null, null, Integer.MAX_VALUE, "2147483647"),
+        arguments(10, ' ', null, null, MAX_VALUE, "2147483647"),
         arguments(0, '0', "> ", null, 1234, "> "),
         arguments(0, '0', "> ", null, 3, "> "));
   }
@@ -282,7 +275,7 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Subclasses in other packages can create locations at arbitrary positions")
   void customLocations()
   {
-    val formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1) {
+    final var formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1) {
       @Override
       protected @NotNull Location getStartLocation(@NotNull Token startToken)
       {
@@ -295,7 +288,7 @@ class GenericSyntaxErrorFormatterTest
         return new Location(stopToken);  // first character of the stop token only
       }
     };
-    val msg = formatter.format(
+    final var msg = formatter.format(
         createTokenWithLocation(99, 104, 2, 3),
         createTokenWithLocation(122, 129, 2, 26), null);
 
