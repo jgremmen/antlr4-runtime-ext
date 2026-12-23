@@ -168,6 +168,49 @@ class JsonParserTest
 
 
   @Test
+  @DisplayName("Supplementary character before the error occupies a single marker column")
+  void lexerErrorAfterSupplementaryCharacter()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("[\"😀\", x]"));
+
+    assertEquals("""
+          ["😀", x]
+                ~
+        """, exception.getFormattedMessage());
+    assertEquals("token recognition error at: 'x'", exception.getErrorMessage());
+    assertInstanceOf(LexerNoViableAltException.class, exception.getCause());
+  }
+
+
+  @Test
+  @DisplayName("Error range ending in a token with supplementary characters is marked up to its last character")
+  void parserErrorObjectSizeWithSupplementaryCharacters()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("""
+        {
+          "a": 1,
+          "b": 2,
+          "c": 3,
+          "d": 4,
+          "e": "😀😀"
+        }\
+        """));
+
+    assertEquals("""
+          4:   "c": 3,
+          5:   "d": 4,
+               ~~~~~~~
+          6:   "e": "😀😀"
+               ~~~~~~~~~
+          7: }
+        """, exception.getFormattedMessage());
+    assertEquals("object size must be <= 3", exception.getErrorMessage());
+  }
+
+
+  @Test
   @DisplayName("No viable alternative")
   void parserErrorNoViableAlternative()
   {

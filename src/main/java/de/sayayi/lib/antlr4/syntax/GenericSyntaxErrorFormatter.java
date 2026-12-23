@@ -22,6 +22,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import static java.lang.Character.charCount;
+import static java.lang.Character.codePointAt;
 import static java.lang.Character.isSpaceChar;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.*;
@@ -146,12 +148,13 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 
     for(var l = max(startLine0Based - showLinesBefore, 0); l <= formatStopLine0Based; l++)
     {
-      final var lineChars = getLineCharacters(lines[l]);
+      // one code point per display column, matching ANTLR's charPositionInLine which counts code points
+      final var lineCodePoints = getLineCodePoints(lines[l]);
       final var markedLine = l >= startLine0Based && l <= stopLine0Based;
-      var lineLength = lineChars.length;
+      var lineLength = lineCodePoints.length;
 
       text.append(prefix).append(lineNumberFormatter.format(l + 1, markedLine))
-          .append(lineChars).append('\n');
+          .append(new String(lineCodePoints, 0, lineCodePoints.length)).append('\n');
 
       if (markedLine && !(l > startLine0Based && l < stopLine0Based && lineLength == 0))
       {
@@ -179,7 +182,10 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
           if (c < 0 || (startLine0Based == l && c < startColumn))
             text.append(' ');
           else
-            text.append((printMarker |= c >= lineChars.length || !isSpaceChar(lineChars[c])) ? marker : ' ');
+          {
+            printMarker |= c >= lineCodePoints.length || !isSpaceChar(lineCodePoints[c]);
+            text.append(printMarker ? marker : ' ');
+          }
         }
 
         if (l < stopLine0Based)
@@ -195,35 +201,30 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 
 
   @Contract(pure = true)
-  private char[] getLineCharacters(@NotNull String line)
+  private int[] getLineCodePoints(@NotNull String line)
   {
+    if ((line = trimRight(line)).indexOf('\t') == -1)
+      return line.codePoints().toArray();
+
     final var s = new StringBuilder();
+    var p = 0;
+    var spaces = new char[tabSize];
+    fill(spaces, ' ');
 
-    line = trimRight(line);
+    for(var codePoint: line.codePoints().toArray())
+      if (codePoint == '\t')
+      {
+        var spacesToAdd = tabSize - (p % tabSize);
+        s.append(spaces, 0, spacesToAdd);
+        p += spacesToAdd;
+      }
+      else
+      {
+        s.appendCodePoint(codePoint);
+        p++;
+      }
 
-    if (line.indexOf('\t') == -1)
-      s.append(line);
-    else
-    {
-      var p = 0;
-      var spaces = new char[tabSize];
-      fill(spaces, ' ');
-
-      for(var ch: line.toCharArray())
-        if (ch == '\t')
-        {
-          var spacesToAdd = tabSize - (p % tabSize);
-          s.append(spaces, 0, spacesToAdd);
-          p += spacesToAdd;
-        }
-        else
-        {
-          s.append(ch);
-          p++;
-        }
-    }
-
-    return s.toString().toCharArray();
+    return s.codePoints().toArray();
   }
 
 
@@ -282,9 +283,12 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * This method calculates the actual display column of a character when tabs are expanded to spaces based on the
    * configured tab size. This ensures that error markers align correctly with the displayed source code.
    * Positions beyond the end of the line (e.g. EOF) are advanced by one column per character.
+   * <p>
+   * Like ANTLR's {@link Token#getCharPositionInLine()}, positions and display columns are counted in Unicode code
+   * points, so a supplementary character (a surrogate pair in {@code line}) occupies a single position.
    *
    * @param line                the raw line characters (before tab expansion), not {@code null}
-   * @param charPositionInLine  the original character position in the source line
+   * @param charPositionInLine  the original character position (in code points) in the source line
    *
    * @return  the adjusted display column position
    */
@@ -294,11 +298,17 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     var p = 0;
     var n = 0;
 
-    for(; n < line.length && n < charPositionInLine; n++)
-      if (line[n] == '\t')
+    for(var i = 0; i < line.length && n < charPositionInLine; n++)
+    {
+      final var codePoint = codePointAt(line, i);
+
+      if (codePoint == '\t')
         p = ((p / tabSize) + 1) * tabSize;
       else
         p++;
+
+      i += charCount(codePoint);
+    }
 
     return p + max(charPositionInLine - n, 0);
   }
@@ -360,11 +370,12 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 
       if (!text.isEmpty())
       {
-        final var chars = text.toCharArray();
+        // count code points, like ANTLR does for charPositionInLine
+        final var codePoints = text.codePoints().toArray();
 
-        for(int n = 0, l = chars.length - 1; n < l; n++)
+        for(int n = 0, l = codePoints.length - 1; n < l; n++)
         {
-          final var c = chars[n];
+          final var c = codePoints[n];
           if (c != '\r')
           {
             if (c == '\n')
