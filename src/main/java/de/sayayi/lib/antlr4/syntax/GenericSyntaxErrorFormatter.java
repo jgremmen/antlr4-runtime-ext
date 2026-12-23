@@ -26,6 +26,7 @@ import static java.lang.Character.isSpaceChar;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.*;
 import static java.lang.System.arraycopy;
+import static java.util.Arrays.copyOf;
 import static java.util.Arrays.fill;
 import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.Token.EOF;
@@ -129,9 +130,14 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     final var startLine0Based = startLocation.line - 1;
     final var stopLine0Based = stopLocation.line - 1;
 
-    final var lines = inputStream
+    var lines = inputStream
         .getText(Interval.of(0, inputStream.size() - 1))
-        .split("\r?\n");
+        .split("\r?\n", -1);
+
+    // the empty "line" following a trailing line break is only relevant if the error is located on it (e.g. EOF)
+    if (lines.length > 1 && lines[lines.length - 1].isEmpty() && stopLine0Based < lines.length - 1)
+      lines = copyOf(lines, lines.length - 1);
+
     final var formatStopLine0Based = min(stopLine0Based + showLinesAfter, lines.length - 1);
 
     final var lineNumberFormatter = getLineNumberFormatter(lines.length, formatStopLine0Based + 1);
@@ -140,33 +146,40 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 
     for(var l = max(startLine0Based - showLinesBefore, 0); l <= formatStopLine0Based; l++)
     {
-      final var line = lines[l];
-      final var lineChars = getLineCharacters(line);
+      final var lineChars = getLineCharacters(lines[l]);
       final var markedLine = l >= startLine0Based && l <= stopLine0Based;
       var lineLength = lineChars.length;
 
-      text.append(prefix).append(lineNumberFormatter.format(l + 1, markedLine)).append(lineChars).append('\n');
+      text.append(prefix).append(lineNumberFormatter.format(l + 1, markedLine))
+          .append(lineChars).append('\n');
 
       if (markedLine && !(l > startLine0Based && l < stopLine0Based && lineLength == 0))
       {
         text.append(prefix);
 
+        // token locations refer to the raw line; translate them to columns in the tab expanded line
+        final var rawLineChars = lines[l].toCharArray();
+        final var startColumn = startLine0Based == l
+            ? adjustLocation(rawLineChars, startLocation.charPositionInLine) : 0;
+        final var stopColumn = stopLine0Based == l
+            ? adjustLocation(rawLineChars, stopLocation.charPositionInLine) : -1;
+
         if (startLine0Based == l)
-          lineLength = max(adjustLocation(lineChars, startLocation.charPositionInLine) + 1, lineLength);
+          lineLength = max(startColumn + 1, lineLength);
         if (stopLine0Based == l)
-          lineLength = max(adjustLocation(lineChars, stopLocation.charPositionInLine) + 1, lineLength);
+          lineLength = max(stopColumn + 1, lineLength);
 
         final var marker = getMarker();
         var printMarker = false;
 
         for(var c = -lineNumberFormatLength;
-            c < lineLength && !(stopLine0Based == l && c > stopLocation.charPositionInLine);
+            c < lineLength && !(stopLine0Based == l && c > stopColumn);
             c++)
         {
-          if (c < 0 || (startLine0Based == l && c < startLocation.charPositionInLine))
+          if (c < 0 || (startLine0Based == l && c < startColumn))
             text.append(' ');
           else
-            text.append((printMarker |= c >= lineChars.length || !isSpaceChar(line.charAt(c))) ? marker : ' ');
+            text.append((printMarker |= c >= lineChars.length || !isSpaceChar(lineChars[c])) ? marker : ' ');
         }
 
         if (l < stopLine0Based)
@@ -268,8 +281,9 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * <p>
    * This method calculates the actual display column of a character when tabs are expanded to spaces based on the
    * configured tab size. This ensures that error markers align correctly with the displayed source code.
+   * Positions beyond the end of the line (e.g. EOF) are advanced by one column per character.
    *
-   * @param line                the line characters (after tab expansion), not {@code null}
+   * @param line                the raw line characters (before tab expansion), not {@code null}
    * @param charPositionInLine  the original character position in the source line
    *
    * @return  the adjusted display column position
@@ -278,14 +292,15 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
   protected int adjustLocation(char[] line, int charPositionInLine)
   {
     var p = 0;
+    var n = 0;
 
-    for(var n = 0; n < line.length && n < charPositionInLine; n++)
+    for(; n < line.length && n < charPositionInLine; n++)
       if (line[n] == '\t')
         p = ((p / tabSize) + 1) * tabSize;
       else
         p++;
 
-    return max(p, charPositionInLine);
+    return p + max(charPositionInLine - n, 0);
   }
 
 

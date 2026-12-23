@@ -27,7 +27,10 @@ class JsonParserTest
     var exception = assertThrows(SyntaxErrorException.class, () ->
         compiler.parseJson("{ \"test\": true, antlr:5 }"));
 
-    assertEquals("  { \"test\": true, antlr:5 }\n                  ~\n", exception.getFormattedMessage());
+    assertEquals("""
+          { "test": true, antlr:5 }
+                          ~
+        """, exception.getFormattedMessage());
     assertEquals("token recognition error at: 'a'", exception.getErrorMessage());
     assertInstanceOf(LexerNoViableAltException.class, exception.getCause());
   }
@@ -38,10 +41,20 @@ class JsonParserTest
   void lexerErrorMultipleLines()
   {
     var exception = assertThrows(SyntaxErrorException.class, () ->
-        compiler.parseJson("{\n  \"data\": 4.5e-3,\n  \"test\": ull,\n  \"more\": true  \n}"));
+        compiler.parseJson("""
+        {
+          "data": 4.5e-3,
+          "test": ull,
+          "more": true \s
+        }\
+        """));
 
-    assertEquals("  2:   \"data\": 4.5e-3,\n  3:   \"test\": ull,\n               ~\n  4:   \"more\": true\n",
-        exception.getFormattedMessage());
+    assertEquals("""
+          2:   "data": 4.5e-3,
+          3:   "test": ull,
+                       ~
+          4:   "more": true
+        """, exception.getFormattedMessage());
     assertEquals("token recognition error at: 'u'", exception.getErrorMessage());
     assertInstanceOf(LexerNoViableAltException.class, exception.getCause());
   }
@@ -52,13 +65,105 @@ class JsonParserTest
   void parserErrorObjectSize()
   {
     var exception = assertThrows(SyntaxErrorException.class, () ->
-        compiler.parseJson("{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5  \n}"));
+        compiler.parseJson("""
+        {
+          "a": 1,
+          "b": 2,
+          "c": 3,
+          "d": 4,
+          "e": 5 \s
+        }\
+        """));
 
-    assertEquals(
-        "  4:   \"c\": 3,\n  5:   \"d\": 4,\n       ~~~~~~~\n  6:   \"e\": 5\n       ~~~~~~\n  7: }\n",
-        exception.getFormattedMessage());
+    assertEquals("""
+          4:   "c": 3,
+          5:   "d": 4,
+               ~~~~~~~
+          6:   "e": 5
+               ~~~~~~
+          7: }
+        """, exception.getFormattedMessage());
     assertEquals("object size must be <= 3", exception.getErrorMessage());
     assertNull(exception.getCause());
+  }
+
+
+  @Test
+  @DisplayName("Multi-line error on tab-indented input is marked like on space-indented input")
+  void parserErrorObjectSizeTabIndented()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("""
+        {
+        \t"a": 1,
+        \t"b": 2,
+        \t"c": 3,
+        \t"d": 4,
+        \t"e": 5
+        }\
+        """));
+
+    assertEquals("""
+          4:   "c": 3,
+          5:   "d": 4,
+               ~~~~~~~
+          6:   "e": 5
+               ~~~~~~
+          7: }
+        """, exception.getFormattedMessage());
+    assertEquals("object size must be <= 3", exception.getErrorMessage());
+  }
+
+
+  @Test
+  @DisplayName("Error at EOF on a line containing a tab marks the position after the expanded tab")
+  void parserMismatchedInputAfterTab()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("{\t\"test\""));
+
+    assertEquals("""
+          { "test"
+                  ~
+        """, exception.getFormattedMessage());
+    assertEquals("mismatched input <EOF> expecting ':'", exception.getErrorMessage());
+    assertInstanceOf(InputMismatchException.class, exception.getCause());
+  }
+
+
+  @Test
+  @DisplayName("Error at EOF after a trailing line break marks the empty last line")
+  void parserMismatchedInputAtEOFAfterLineBreak()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("""
+        {"test"
+        """));
+
+    assertEquals("""
+          1: {"test"
+          2:\s
+             ~
+        """, exception.getFormattedMessage());
+    assertEquals("mismatched input <EOF> expecting ':'", exception.getErrorMessage());
+    assertInstanceOf(InputMismatchException.class, exception.getCause());
+  }
+
+
+  @Test
+  @DisplayName("Error on the last line of newline-terminated input shows no extra empty line")
+  void parserErrorUnwantedTokenWithTrailingLineBreak()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("""
+        {"test":3}3
+        """));
+
+    assertEquals("""
+          {"test":3}3
+                    ~
+        """, exception.getFormattedMessage());
+    assertEquals("extraneous input '3' expecting <EOF>", exception.getErrorMessage());
   }
 
 
@@ -69,7 +174,10 @@ class JsonParserTest
     var exception = assertThrows(SyntaxErrorException.class, () ->
         compiler.parseJson("{:}"));
 
-    assertEquals("  {:}\n   ~\n", exception.getFormattedMessage());
+    assertEquals("""
+          {:}
+           ~
+        """, exception.getFormattedMessage());
     assertEquals("no viable alternative at input '{:'", exception.getErrorMessage());
     assertInstanceOf(NoViableAltException.class, exception.getCause());
   }
@@ -82,7 +190,10 @@ class JsonParserTest
     var exception = assertThrows(SyntaxErrorException.class, () ->
         compiler.parseJson("{\"test\":3}3"));
 
-    assertEquals("  {\"test\":3}3\n            ~\n", exception.getFormattedMessage());
+    assertEquals("""
+          {"test":3}3
+                    ~
+        """, exception.getFormattedMessage());
     assertEquals("extraneous input '3' expecting <EOF>", exception.getErrorMessage());
     assertNull(exception.getCause());
   }
@@ -95,7 +206,10 @@ class JsonParserTest
     var exception = assertThrows(SyntaxErrorException.class, () ->
         compiler.parseJson("{\"test\""));
 
-    assertEquals("  {\"test\"\n         ~\n", exception.getFormattedMessage());
+    assertEquals("""
+          {"test"
+                 ~
+        """, exception.getFormattedMessage());
     assertEquals("mismatched input <EOF> expecting ':'", exception.getErrorMessage());
     assertInstanceOf(InputMismatchException.class, exception.getCause());
   }
@@ -108,7 +222,10 @@ class JsonParserTest
     var exception = assertThrows(SyntaxErrorException.class, () ->
         compiler.parseJson("."));
 
-    assertEquals("  .\n  ~\n", exception.getFormattedMessage());
+    assertEquals("""
+          .
+          ~
+        """, exception.getFormattedMessage());
     assertEquals("token recognition error at: '.'", exception.getErrorMessage());
     assertInstanceOf(LexerNoViableAltException.class, exception.getCause());
   }
