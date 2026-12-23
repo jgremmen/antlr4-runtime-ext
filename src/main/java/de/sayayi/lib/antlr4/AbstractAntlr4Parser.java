@@ -202,15 +202,12 @@ public abstract class AbstractAntlr4Parser
   {
     final var inputStream = lexer.getInputStream();
     final var tokenStartCharIndex = lexer._tokenStartCharIndex;
+    final var text = inputStream.getText(Interval.of(tokenStartCharIndex, inputStream.index()));
 
-    var text = inputStream.getText(Interval.of(tokenStartCharIndex, inputStream.index()));
-    final var length = text.length();
-    final var hasEOF = length > 0 && text.codePointAt(length - 1) == EOF;
+    // the input ended before the token was complete (e.g. an unterminated string)
+    final var atEOF = inputStream.LA(1) == IntStream.EOF;
 
-    if (hasEOF)
-      text = text.substring(0, length - 1);
-
-    syntaxError(createTokenRecognitionMessage(lexer, text, length == 0 || hasEOF))
+    syntaxError(createTokenRecognitionMessage(lexer, text, atEOF))
         .with(new LocationToken(inputStream, line, charPositionInLine, tokenStartCharIndex, inputStream.index()))
         .withCause(ex)
         .report();
@@ -340,10 +337,14 @@ public abstract class AbstractAntlr4Parser
 
   /**
    * Create a message for the case where the lexer failed to determine the next token.
+   * <p>
+   * The default implementation reports the EOF display text if the input ended before the token was complete, and
+   * the quoted {@code text} otherwise.
    *
    * @param lexer   lexer instance, not {@code null}
    * @param text    input where the lexer failed to determine the next token, not {@code null}
-   * @param hasEOF  if EOF was reached
+   * @param hasEOF  {@code true} if the input ended before the token was complete (e.g. an unterminated string), in
+   *                which case {@code text} contains the incomplete token
    *
    * @return  message, describing the problem, never {@code null}
    *

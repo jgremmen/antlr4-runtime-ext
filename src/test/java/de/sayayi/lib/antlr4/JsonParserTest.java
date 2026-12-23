@@ -259,6 +259,22 @@ class JsonParserTest
 
 
   @Test
+  @DisplayName("Unterminated string is reported at EOF and the incomplete token is marked")
+  void lexerErrorUnterminatedString()
+  {
+    var exception = assertThrows(SyntaxErrorException.class, () ->
+        compiler.parseJson("[\"abc"));
+
+    assertEquals("""
+          ["abc
+           ~~~~
+        """, exception.getFormattedMessage());
+    assertEquals("token recognition error at: <EOF>", exception.getErrorMessage());
+    assertInstanceOf(LexerNoViableAltException.class, exception.getCause());
+  }
+
+
+  @Test
   @DisplayName("No viable alternative")
   void parserErrorNoViableAlternative()
   {

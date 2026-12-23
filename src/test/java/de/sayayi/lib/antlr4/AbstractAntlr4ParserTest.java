@@ -2,10 +2,12 @@ package de.sayayi.lib.antlr4;
 
 import de.sayayi.lib.antlr4.AbstractAntlr4Parser.WalkerSupplier;
 import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter;
+import de.sayayi.lib.antlr4.syntax.SyntaxErrorException;
 import de.sayayi.lib.antlr4.walker.Walker;
 import org.antlr.v4.runtime.CommonToken;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.ConsoleErrorListener;
+import org.antlr.v4.runtime.Lexer;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.TerminalNode;
@@ -68,6 +70,43 @@ class AbstractAntlr4ParserTest
         () -> assertEquals(expectConsoleListener, lexer.getErrorListeners().contains(ConsoleErrorListener.INSTANCE)),
         () -> assertEquals(expectConsoleListener,
             parser.get().getErrorListeners().contains(ConsoleErrorListener.INSTANCE)));
+  }
+
+
+  static Stream<Arguments> tokenRecognitionCases()
+  {
+    return Stream.of(
+        arguments("[x]", "x", false),
+        arguments("[1, x", "x", false),
+        arguments("\"abc", "\"abc", true),
+        arguments("[\"abc", "\"abc", true));
+  }
+
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("tokenRecognitionCases")
+  @DisplayName("createTokenRecognitionMessage() gets the failing text and whether the input ended inside the token")
+  void tokenRecognitionMessageArguments(String input, String expectedText, boolean expectedEOF)
+  {
+    final var recordedText = new AtomicReference<String>();
+    final var recordedEOF = new AtomicReference<Boolean>();
+    final var antlr4Parser = new AbstractAntlr4Parser() {
+      @Override
+      protected @NotNull String createTokenRecognitionMessage(@NotNull Lexer lexer, @NotNull String text,
+                                                              boolean hasEOF)
+      {
+        recordedText.set(text);
+        recordedEOF.set(hasEOF);
+
+        return super.createTokenRecognitionMessage(lexer, text, hasEOF);
+      }
+    };
+
+    assertThrows(SyntaxErrorException.class, () -> antlr4Parser.parse(new JSONLexer(fromString(input)),
+        l -> new JSONParser(new CommonTokenStream(l)), JSONParser::json));
+    assertAll(
+        () -> assertEquals(expectedText, recordedText.get()),
+        () -> assertEquals(expectedEOF, recordedEOF.get()));
   }
 
 
