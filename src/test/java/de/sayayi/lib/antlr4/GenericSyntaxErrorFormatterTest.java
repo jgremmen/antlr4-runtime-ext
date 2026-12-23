@@ -3,6 +3,7 @@ package de.sayayi.lib.antlr4;
 import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter;
 import lombok.val;
 import org.antlr.v4.runtime.CharStream;
+import org.antlr.v4.runtime.CommonToken;
 import org.antlr.v4.runtime.CommonTokenFactory;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.misc.Pair;
@@ -12,18 +13,27 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.CharStreams.fromStream;
+import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 
 
 @TestInstance(PER_CLASS)
 @DisplayName("Generic syntax error formatting")
+@SuppressWarnings("SpellCheckingInspection")
 class GenericSyntaxErrorFormatterTest
 {
   private CharStream inputStream;
@@ -111,6 +121,37 @@ class GenericSyntaxErrorFormatterTest
              ^^^^^^^^^^^^^^^^^^^^^^^^^^
          10: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
         """, msg);
+  }
+
+
+  Stream<Arguments> invalidTokenCases()
+  {
+    final var tokenWithStream = createTokenWithLocation(99, 104, 2, 3);
+    final var tokenWithoutStream = new CommonToken(0, "test");
+    final var tokenFromOtherStream = CommonTokenFactory.DEFAULT
+        .create(new Pair<>(null, fromString("test")), 0, null, DEFAULT_CHANNEL, 0, 3, 1, 0);
+
+    return Stream.of(
+        arguments("start token without input stream", tokenWithoutStream, tokenWithStream,
+            "start token [@-1,0:0='test',<0>,0:-1] has no input stream"),
+        arguments("stop token without input stream", tokenWithStream, tokenWithoutStream,
+            "stop token [@-1,0:0='test',<0>,0:-1] has no input stream"),
+        arguments("tokens from different input streams", tokenWithStream, tokenFromOtherStream,
+            "originate from different input streams"));
+  }
+
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("invalidTokenCases")
+  @DisplayName("format() rejects tokens that do not provide the same input stream with IllegalArgumentException")
+  void formatInvalidTokens(String description, Token startToken, Token stopToken, String expectedMessagePart)
+  {
+    final var formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 0);
+    final var exception = assertThrows(IllegalArgumentException.class,
+        () -> formatter.format(startToken, stopToken, null));
+
+    assertTrue(exception.getMessage().contains(expectedMessagePart),
+        () -> "unexpected message: " + exception.getMessage());
   }
 
 

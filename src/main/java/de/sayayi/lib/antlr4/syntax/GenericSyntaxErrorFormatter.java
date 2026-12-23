@@ -15,6 +15,7 @@
  */
 package de.sayayi.lib.antlr4.syntax;
 
+import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.LexerNoViableAltException;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.misc.Interval;
@@ -48,6 +49,10 @@ import static org.antlr.v4.runtime.Token.EOF;
  *   <li>Indentation or prefix for the formatted output</li>
  *   <li>Line number formatting and marker characters</li>
  * </ul>
+ * <p>
+ * The formatter reads the source lines from the input stream of the tokens that mark the syntax error. Therefore, both
+ * tokens must provide an input stream ({@link Token#getInputStream()}) and originate from the same input stream. Tokens
+ * created by an ANTLR lexer always do so.
  * <p>
  * Example output:
  * <pre>
@@ -117,14 +122,24 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
    * This implementation generates a multi-line message showing the relevant source code lines with line numbers and
    * visual markers indicating where the error occurred. The error can span a single token or multiple tokens across
    * lines.
+   * <p>
+   * The source lines are read from the input stream of the tokens, so both tokens must provide the same input stream.
+   *
+   * @throws IllegalArgumentException  if {@code startToken} or {@code stopToken} has no input stream, or if both tokens
+   *                                   originate from different input streams
    */
   @Override
   public @NotNull String format(@NotNull Token startToken, @NotNull Token stopToken, Exception cause)
   {
-    final var inputStream = startToken.getInputStream();
-    final var startStopLocation = getStartStopLocation(startToken, stopToken);
+    final var inputStream = requireInputStream(startToken, "start");
+    if (requireInputStream(stopToken, "stop") != inputStream)
+    {
+      throw new IllegalArgumentException("start token " + startToken + " and stop token " + stopToken +
+          " originate from different input streams");
+    }
 
-    if (startStopLocation == null || inputStream == null)
+    final var startStopLocation = getStartStopLocation(startToken, stopToken);
+    if (startStopLocation == null)
       return formatForMissingTokenLocation(cause);
 
     final var startLocation = startStopLocation[0];
@@ -201,6 +216,20 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 
 
   @Contract(pure = true)
+  private static @NotNull CharStream requireInputStream(@NotNull Token token, @NotNull String tokenRole)
+  {
+    final var inputStream = token.getInputStream();
+    if (inputStream == null)
+    {
+      throw new IllegalArgumentException(tokenRole + " token " + token + " has no input stream; " +
+          "the syntax error formatter requires tokens with an input stream to display the source lines");
+    }
+
+    return inputStream;
+  }
+
+
+  @Contract(pure = true)
   private int[] getLineCodePoints(@NotNull String line)
   {
     if ((line = trimRight(line)).indexOf('\t') == -1)
@@ -231,9 +260,10 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
   /**
    * Provides a fallback error message when token location information is not available.
    * <p>
-   * This method is called when the tokens don't have valid location information. The default implementation returns
-   * the exception's string representation for lexer exceptions, or an empty string otherwise. Subclasses can override
-   * this to provide custom fallback formatting.
+   * This method is called when neither token has a valid line and character position. It is not used for tokens without
+   * an input stream, which are rejected by {@link #format(Token, Token, Exception) format}. The default implementation
+   * returns the exception's string representation for lexer exceptions, or an empty string otherwise. Subclasses can
+   * override this to provide custom fallback formatting.
    *
    * @param ex  the exception that occurred, may be {@code null}
    *
