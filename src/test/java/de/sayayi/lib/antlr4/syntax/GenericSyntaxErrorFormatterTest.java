@@ -55,6 +55,10 @@ class GenericSyntaxErrorFormatterTest
     final var eofAfterLineBreak = CommonTokenFactory.DEFAULT.create(new Pair<>(null, fromString("ab\n")), EOF, null,
         DEFAULT_CHANNEL, 3, 2, 2, 0);
     final var supplementary = fromString("😀x");
+    final var crLf = fromString("ab\r\ncd\r\nef");
+    // the input is read in chunks of 8192 code points: \r ends the first chunk, \n starts the second one
+    final var crLfAtChunkBoundary = fromString("x".repeat(8191) + "\r\nab");
+    final var manyChunks = fromString("line\n".repeat(5000) + "error");
 
     return Stream.of(
         arguments("Without context lines only the error line is shown, with the token range marked",
@@ -111,6 +115,29 @@ class GenericSyntaxErrorFormatterTest
             token(supplementary, 1, 1, 1, 1), token(supplementary, 1, 1, 1, 1), """
             😀x
              ^
+            """),
+        arguments("CRLF line breaks separate lines like LF line breaks",
+            new GenericSyntaxErrorFormatter(8, 1, 1, 0),
+            token(crLf, 4, 5, 2, 0), token(crLf, 4, 5, 2, 0), """
+            1: ab
+            2: cd
+               ^^
+            3: ef
+            """),
+        arguments("A CRLF line break split across two input chunks is a single line break",
+            new GenericSyntaxErrorFormatter(8, 1, 0, 0),
+            token(crLfAtChunkBoundary, 8193, 8194, 2, 0), token(crLfAtChunkBoundary, 8193, 8194, 2, 0),
+            "1: " + "x".repeat(8191) + """
+
+            2: ab
+               ^^
+            """),
+        arguments("An error several input chunks into the input shows the right lines and line numbers",
+            new GenericSyntaxErrorFormatter(8, 1, 0, 0),
+            token(manyChunks, 25000, 25004, 5001, 0), token(manyChunks, 25000, 25004, 5001, 0), """
+            5000: line
+            5001: error
+                  ^^^^^
             """));
   }
 

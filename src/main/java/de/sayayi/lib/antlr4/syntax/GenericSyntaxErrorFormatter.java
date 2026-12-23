@@ -23,13 +23,15 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static java.lang.Character.charCount;
 import static java.lang.Character.codePointAt;
 import static java.lang.Character.isSpaceChar;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.*;
 import static java.lang.System.arraycopy;
-import static java.util.Arrays.copyOf;
 import static java.util.Arrays.fill;
 import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.Token.EOF;
@@ -73,6 +75,9 @@ import static org.antlr.v4.runtime.Token.EOF;
  */
 public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
 {
+  /** Number of code points read from the input stream at once. */
+  private static final int INPUT_CHUNK_SIZE = 8192;
+
   private final int tabSize;
   private final int showLinesBefore;
   private final int showLinesAfter;
@@ -149,7 +154,8 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
           " originate from different input streams");
     }
 
-    final var input = getCompleteInput(inputStream);
+    requireRandomAccess(inputStream);
+
     final var startStopLocation = getStartStopLocation(startToken, stopToken);
     if (startStopLocation == null)
       return formatForMissingTokenLocation(cause);
@@ -158,26 +164,34 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     final var stopLocation = startStopLocation[1];
     final var startLine0Based = startLocation.line - 1;
     final var stopLine0Based = stopLocation.line - 1;
+    final var formatStartLine0Based = max(startLine0Based - showLinesBefore, 0);
 
-    var lines = input.split("\r?\n", -1);
+    // only the lines to be shown are kept; stopLine0Based + showLinesAfter may overflow
+    final var lines = readInputLines(inputStream, formatStartLine0Based,
+        stopLine0Based > MAX_VALUE - showLinesAfter
+            ? MAX_VALUE
+            : stopLine0Based + showLinesAfter);
+    var lineCount = lines.count();
 
     // the empty "line" following a trailing line break is only relevant if the error is located on it (e.g. EOF)
-    if (lines.length > 1 && lines[lines.length - 1].isEmpty() && stopLine0Based < lines.length - 1)
-      lines = copyOf(lines, lines.length - 1);
+    if (lineCount > 1 && lines.lastLineEmpty() && stopLine0Based < lineCount - 1)
+      lineCount--;
 
     // stopLine0Based + showLinesAfter may overflow
-    final var formatStopLine0Based = stopLine0Based >= lines.length - 1 - showLinesAfter
-        ? lines.length - 1
+    final var formatStopLine0Based = stopLine0Based >= lineCount - 1 - showLinesAfter
+        ? lineCount - 1
         : stopLine0Based + showLinesAfter;
 
-    final var lineNumberFormatter = getLineNumberFormatter(lines.length, formatStopLine0Based + 1);
+    final var lineNumberFormatter = getLineNumberFormatter(lineCount, formatStopLine0Based + 1);
     final var lineNumberFormatLength = lineNumberFormatter.format(1, false).length();
     final var text = new StringBuilder();
 
-    for(var l = max(startLine0Based - showLinesBefore, 0); l <= formatStopLine0Based; l++)
+    for(var l = formatStartLine0Based; l <= formatStopLine0Based; l++)
     {
+      final var line = lines.get(l);
+
       // one code point per display column, matching ANTLR's charPositionInLine which counts code points
-      final var lineCodePoints = getLineCodePoints(lines[l]);
+      final var lineCodePoints = getLineCodePoints(line);
       final var markedLine = l >= startLine0Based && l <= stopLine0Based;
       var lineLength = lineCodePoints.length;
 
@@ -189,7 +203,7 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
         text.append(prefix);
 
         // token locations refer to the raw line; translate them to columns in the tab expanded line
-        final var rawLineChars = lines[l].toCharArray();
+        final var rawLineChars = line.toCharArray();
         final var startColumn = startLine0Based == l
             ? adjustLocation(rawLineChars, startLocation.charPositionInLine) : 0;
         final var stopColumn = stopLine0Based == l
@@ -242,16 +256,87 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
   }
 
 
+  /**
+   * Reads the input in chunks, counting all lines but keeping only the lines in the given range. Like
+   * {@code input.split("\r?\n", -1)}, lines are separated by {@code \n}, optionally preceded by {@code \r}.
+   */
   @Contract(pure = true)
-  private static @NotNull String getCompleteInput(@NotNull CharStream inputStream)
+  private static @NotNull InputLines readInputLines(@NotNull CharStream inputStream, int firstLine0Based,
+                                                    int lastLine0Based)
+  {
+    final var lines = new ArrayList<String>();
+    final var line = new StringBuilder();
+    var line0Based = 0;
+    var lineLength = 0;
+
+    try {
+      for(int offset = 0, size = inputStream.size(), end; offset < size; offset = end)
+      {
+        end = size - offset > INPUT_CHUNK_SIZE ? offset + INPUT_CHUNK_SIZE : size;
+        final var chunk = inputStream.getText(Interval.of(offset, end - 1));
+
+        for(int i = 0, n = chunk.length(); i < n; i++)
+        {
+          final var ch = chunk.charAt(i);
+          final var keepLine = line0Based >= firstLine0Based && line0Based <= lastLine0Based;
+
+          if (ch != '\n')
+          {
+            lineLength++;
+            if (keepLine)
+              line.append(ch);
+          }
+          else
+          {
+            if (keepLine)
+            {
+              final var length = line.length();
+              lines.add(line.substring(0, length > 0 && line.charAt(length - 1) == '\r' ? length - 1 : length));
+              line.setLength(0);
+            }
+
+            line0Based++;
+            lineLength = 0;
+          }
+        }
+      }
+    } catch(UnsupportedOperationException ex) {
+      throw noRandomAccess(inputStream, ex);
+    }
+
+    if (line0Based >= firstLine0Based && line0Based <= lastLine0Based)
+      lines.add(line.toString());
+
+    return new InputLines(line0Based + 1, lineLength == 0, firstLine0Based, lines);
+  }
+
+
+  /**
+   * Checks that the input stream provides access to the complete input by reading its first and last code point.
+   */
+  @Contract(pure = true)
+  private static void requireRandomAccess(@NotNull CharStream inputStream)
   {
     try {
-      return inputStream.getText(Interval.of(0, inputStream.size() - 1));
+      final var size = inputStream.size();
+      if (size > 0)
+      {
+        inputStream.getText(Interval.of(0, 0));
+        inputStream.getText(Interval.of(size - 1, size - 1));
+      }
     } catch(UnsupportedOperationException ex) {
-      throw new IllegalArgumentException("input stream " + inputStream.getClass().getName() + " (source " +
-          inputStream.getSourceName() + ") does not provide access to the complete input; the syntax error " +
-          "formatter requires an input stream with random access, as created by CharStreams", ex);
+      throw noRandomAccess(inputStream, ex);
     }
+  }
+
+
+  @Contract(pure = true)
+  private static @NotNull IllegalArgumentException noRandomAccess(@NotNull CharStream inputStream,
+                                                                 @NotNull UnsupportedOperationException ex)
+  {
+    return new IllegalArgumentException("input stream " + inputStream.getClass().getName() + " (source " +
+        inputStream.getSourceName() + ") does not provide access to the complete input; the syntax error " +
+        "formatter requires an input stream with random access, as created by CharStreams", ex);
   }
 
 
@@ -367,6 +452,25 @@ public class GenericSyntaxErrorFormatter implements SyntaxErrorFormatter
     }
 
     return p + max(charPositionInLine - n, 0);
+  }
+
+
+
+
+  /**
+   * The lines of the input needed to format a syntax error.
+   *
+   * @param count            the total number of lines in the input
+   * @param lastLineEmpty    whether the last line is empty, i.e. the input ends with a line break or is empty
+   * @param firstLine0Based  the 0-based number of the first kept line
+   * @param keptLines        the kept lines, without line breaks
+   */
+  private record InputLines(int count, boolean lastLineEmpty, int firstLine0Based, @NotNull List<String> keptLines)
+  {
+    @Contract(pure = true)
+    @NotNull String get(int line0Based) {
+      return keptLines.get(line0Based - firstLine0Based);
+    }
   }
 
 
