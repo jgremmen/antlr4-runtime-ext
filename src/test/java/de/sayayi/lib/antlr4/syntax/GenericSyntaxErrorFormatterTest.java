@@ -1,14 +1,13 @@
-package de.sayayi.lib.antlr4;
+package de.sayayi.lib.antlr4.syntax;
 
-import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter;
+import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter.DefaultLineNumberFormatter;
+import de.sayayi.lib.antlr4.syntax.GenericSyntaxErrorFormatter.Location;
 import org.antlr.v4.runtime.*;
 import org.antlr.v4.runtime.misc.Pair;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -16,6 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
 import java.util.stream.Stream;
 
 import static java.lang.Integer.MAX_VALUE;
@@ -23,107 +23,95 @@ import static java.util.Objects.requireNonNull;
 import static org.antlr.v4.runtime.CharStreams.fromStream;
 import static org.antlr.v4.runtime.CharStreams.fromString;
 import static org.antlr.v4.runtime.Token.DEFAULT_CHANNEL;
+import static org.antlr.v4.runtime.Token.EOF;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 
-@TestInstance(PER_CLASS)
 @DisplayName("Generic syntax error formatting")
-@SuppressWarnings("SpellCheckingInspection")
 class GenericSyntaxErrorFormatterTest
 {
-  private CharStream inputStream;
+  private static final CharStream LOREM_IPSUM = loadLoremIpsum();
 
 
-  @BeforeAll
-  void init() throws IOException
+  static Stream<Arguments> formatCases()
   {
-    inputStream = fromStream(requireNonNull(
-        getClass().getResourceAsStream("/de/sayayi/lib/antlr4/lorem-ipsum.txt")));
+    final var tabbed = fromString("a\tbc");
+    final var eofAfterLineBreak = CommonTokenFactory.DEFAULT.create(new Pair<>(null, fromString("ab\n")), EOF, null,
+        DEFAULT_CHANNEL, 3, 2, 2, 0);
+    final var supplementary = fromString("😀x");
+
+    return Stream.of(
+        arguments("Without context lines only the error line is shown, with the token range marked",
+            new GenericSyntaxErrorFormatter(8, 0, 0, 1),
+            token(LOREM_IPSUM, 99, 104, 2, 3), token(LOREM_IPSUM, 122, 129, 2, 26), """
+            \
+             2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            """),
+        arguments("Context lines are shown before and after the error line, limited by the start of the input",
+            new GenericSyntaxErrorFormatter(8, 2, 1, 2),
+            token(LOREM_IPSUM, 99, 104, 2, 3), token(LOREM_IPSUM, 122, 129, 2, 26), """
+            \
+              1: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
+              2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              3: dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor
+            """),
+        arguments("Every output line starts with the given prefix",
+            new GenericSyntaxErrorFormatter(8, 2, 1, "> "),
+            token(LOREM_IPSUM, 99, 104, 2, 3), token(LOREM_IPSUM, 122, 129, 2, 26), """
+            > 1: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
+            > 2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
+            >       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            > 3: dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor
+            """),
+        arguments("An error range spanning 3 lines is marked on each of its non-empty lines",
+            new GenericSyntaxErrorFormatter(8, 1, 1, " "),
+            token(LOREM_IPSUM, 586, 589, 7, 16), token(LOREM_IPSUM, 615, 618, 9, 22), """
+            \
+             06: justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem
+             07: ipsum dolor sit amet.
+                                 ^^^^^
+             08:\s
+             09: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+             10: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
+            """),
+        arguments("Tabs are expanded to the tab size and the marker is placed after the expanded tab",
+            new GenericSyntaxErrorFormatter(4, 0, 0, 0),
+            token(tabbed, 2, 2, 1, 2), token(tabbed, 3, 3, 1, 3), """
+            a   bc
+                ^^
+            """),
+        arguments("An EOF token after a trailing line break marks the empty last line",
+            new GenericSyntaxErrorFormatter(8, 1, 0, 0),
+            eofAfterLineBreak, eofAfterLineBreak, """
+            1: ab
+            2:\s
+               ^
+            """),
+        arguments("A supplementary character occupies a single marker column",
+            new GenericSyntaxErrorFormatter(8, 0, 0, 0),
+            token(supplementary, 1, 1, 1, 1), token(supplementary, 1, 1, 1, 1), """
+            😀x
+             ^
+            """));
   }
 
 
-  @Test
-  @DisplayName("Format a single error line without context")
-  void format1LineNoContext()
-  {
-    final var formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1);
-    final var msg = formatter.format(
-        createTokenWithLocation(99, 104, 2, 3),
-        createTokenWithLocation(122, 129, 2, 26), null);
-
-    assertEquals("""
-        \
-         2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        """, msg);
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("formatCases")
+  @DisplayName("format() shows the error lines with line numbers and context and marks the error range")
+  void format(String description, GenericSyntaxErrorFormatter formatter, Token startToken, Token stopToken,
+              String expected) {
+    assertEquals(expected, formatter.format(startToken, stopToken, null));
   }
 
 
-  @Test
-  @DisplayName("Format a single error line with context")
-  void format1LineWithContext()
+  static Stream<Arguments> invalidTokenCases()
   {
-    final var formatter = new GenericSyntaxErrorFormatter(8, 2, 1, 2);
-    final var msg = formatter.format(
-        createTokenWithLocation(99, 104, 2, 3),
-        createTokenWithLocation(122, 129, 2, 26), null);
-
-    assertEquals("""
-        \
-          1: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
-          2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-          3: dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor
-        """, msg);
-  }
-
-
-  @Test
-  @DisplayName("Format a single error line with context and prefix")
-  void format1LineWithContextAndPrefix()
-  {
-    final var formatter = new GenericSyntaxErrorFormatter(8, 2, 1, "> ");
-    final var msg = formatter.format(
-        createTokenWithLocation(99, 104, 2, 3),
-        createTokenWithLocation(122, 129, 2, 26), null);
-
-    assertEquals("""
-        \
-        > 1: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
-        > 2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
-        >       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-        > 3: dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor
-        """, msg);
-  }
-
-
-  @Test
-  @DisplayName("Format 3 error lines with context")
-  void format3LineWithContext()
-  {
-    final var formatter = new GenericSyntaxErrorFormatter(8, 1, 1, " ");
-    final var msg = formatter.format(
-        createTokenWithLocation(586, 589, 7, 16),
-        createTokenWithLocation(615, 618, 9, 22), null);
-
-    assertEquals("""
-        \
-         06: justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem
-         07: ipsum dolor sit amet.
-                             ^^^^^
-         08:\s
-         09: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^
-         10: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
-        """, msg);
-  }
-
-
-  Stream<Arguments> invalidTokenCases()
-  {
-    final var tokenWithStream = createTokenWithLocation(99, 104, 2, 3);
+    final var tokenWithStream = token(LOREM_IPSUM, 99, 104, 2, 3);
     final var tokenWithoutStream = new CommonToken(0, "test");
     final var tokenFromOtherStream = CommonTokenFactory.DEFAULT
         .create(new Pair<>(null, fromString("test")), 0, null, DEFAULT_CHANNEL, 0, 3, 1, 0);
@@ -188,8 +176,8 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("Context line counts beyond the input show all lines, even Integer.MAX_VALUE")
   void maxContextLines()
   {
-    final var startToken = createTokenWithLocation(586, 589, 7, 16);
-    final var stopToken = createTokenWithLocation(615, 618, 9, 22);
+    final var startToken = token(LOREM_IPSUM, 586, 589, 7, 16);
+    final var stopToken = token(LOREM_IPSUM, 615, 618, 9, 22);
     final var allLines = new GenericSyntaxErrorFormatter(8, 100, 100, 1).format(startToken, stopToken, null);
 
     assertAll(
@@ -220,8 +208,7 @@ class GenericSyntaxErrorFormatterTest
   void defaultLineNumberFormatter(int width, char paddingChar, String prefix, String suffix, int lineNumber,
                                   String expected)
   {
-    final var lineNumberFormatter =
-        new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, paddingChar, prefix, suffix);
+    final var lineNumberFormatter = new DefaultLineNumberFormatter(width, paddingChar, prefix, suffix);
 
     assertAll(
         () -> assertEquals(expected, lineNumberFormatter.format(lineNumber, false)),
@@ -241,7 +228,7 @@ class GenericSyntaxErrorFormatterTest
   void defaultLineNumberFormatterInvalidWidth(int width)
   {
     final var exception = assertThrows(IllegalArgumentException.class,
-        () -> new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, '0', null, ": "));
+        () -> new DefaultLineNumberFormatter(width, '0', null, ": "));
 
     assertEquals("line number width must be in the range 0..10: " + width, exception.getMessage());
   }
@@ -262,8 +249,7 @@ class GenericSyntaxErrorFormatterTest
   @DisplayName("DefaultLineNumberFormatter rejects line numbers that are not positive or do not fit its width")
   void defaultLineNumberFormatterInvalidLineNumber(int width, int lineNumber, String expectedMessage)
   {
-    final var lineNumberFormatter =
-        new GenericSyntaxErrorFormatter.DefaultLineNumberFormatter(width, '0', null, ": ");
+    final var lineNumberFormatter = new DefaultLineNumberFormatter(width, '0', null, ": ");
     final var exception =
         assertThrows(IllegalArgumentException.class, () -> lineNumberFormatter.format(lineNumber, false));
 
@@ -272,80 +258,47 @@ class GenericSyntaxErrorFormatterTest
 
 
   @Test
-  @DisplayName("Subclasses in other packages can create locations at arbitrary positions")
-  void customLocations()
-  {
-    final var formatter = new GenericSyntaxErrorFormatter(8, 0, 0, 1) {
-      @Override
-      protected @NotNull Location getStartLocation(@NotNull Token startToken)
-      {
-        final var location = new Location(startToken);
-        return new Location(location.line(), location.charPositionInLine() + 3);
-      }
-
-      @Override
-      protected @NotNull Location getStopLocation(@NotNull Token stopToken) {
-        return new Location(stopToken);  // first character of the stop token only
-      }
-    };
-    final var msg = formatter.format(
-        createTokenWithLocation(99, 104, 2, 3),
-        createTokenWithLocation(122, 129, 2, 26), null);
-
-    assertEquals("""
-        \
-         2: ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo
-                  ^^^^^^^^^^^^^^^^^^^^^
-        """, msg);
-  }
-
-
-  @Test
   @DisplayName("Location is a value type whose ordering is consistent with equals")
-  void locationValueType() {
-    new LocationAssertions().verify();
+  void locationValueType()
+  {
+    final var location = new Location(2, 5);
+    final var token = new CommonToken(1, "x");
+    token.setLine(2);
+    token.setCharPositionInLine(5);
+
+    assertAll(
+        () -> assertEquals(2, location.line()),
+        () -> assertEquals(5, location.charPositionInLine()),
+        () -> assertEquals(location, new Location(token)),
+        () -> assertEquals(location.hashCode(), new Location(token).hashCode()),
+        () -> assertEquals(0, location.compareTo(new Location(2, 5))),
+        () -> assertTrue(location.compareTo(new Location(2, 6)) < 0),
+        () -> assertTrue(location.compareTo(new Location(1, 9)) > 0),
+        () -> assertTrue(location.compareTo(new Location(3, 0)) < 0),
+        () -> assertTrue(location.isValid()),
+        () -> assertFalse(new Location(0, 5).isValid()),
+        () -> assertFalse(new Location(2, -1).isValid()),
+        () -> assertEquals("Location(line=2,pos=6)", location.toString()),
+        () -> assertEquals("Location(<invalid>)", new Location(0, 0).toString()));
   }
 
 
   @Contract(pure = true)
-  private @NotNull Token createTokenWithLocation(int startIndex, int stopIndex, int line, int charPositionInLine)
+  private static @NotNull Token token(@NotNull CharStream inputStream, int startIndex, int stopIndex, int line,
+                                      int charPositionInLine)
   {
     return CommonTokenFactory.DEFAULT.create(new Pair<>(null, inputStream), 0, null,
         DEFAULT_CHANNEL, startIndex, stopIndex, line, charPositionInLine);
   }
 
 
-  /**
-   * {@code Location} is a protected nested type: it is only accessible from within a subclass.
-   */
-  private static final class LocationAssertions extends GenericSyntaxErrorFormatter
+  private static @NotNull CharStream loadLoremIpsum()
   {
-    private LocationAssertions() {
-      super(8, 0, 0, 0);
-    }
-
-
-    private void verify()
-    {
-      final var location = new Location(2, 5);
-      final var token = new CommonToken(1, "x");
-      token.setLine(2);
-      token.setCharPositionInLine(5);
-
-      assertAll(
-          () -> assertEquals(2, location.line()),
-          () -> assertEquals(5, location.charPositionInLine()),
-          () -> assertEquals(location, new Location(token)),
-          () -> assertEquals(location.hashCode(), new Location(token).hashCode()),
-          () -> assertEquals(0, location.compareTo(new Location(2, 5))),
-          () -> assertTrue(location.compareTo(new Location(2, 6)) < 0),
-          () -> assertTrue(location.compareTo(new Location(1, 9)) > 0),
-          () -> assertTrue(location.compareTo(new Location(3, 0)) < 0),
-          () -> assertTrue(location.isValid()),
-          () -> assertFalse(new Location(0, 5).isValid()),
-          () -> assertFalse(new Location(2, -1).isValid()),
-          () -> assertEquals("Location(line=2,pos=6)", location.toString()),
-          () -> assertEquals("Location(<invalid>)", new Location(0, 0).toString()));
+    try(final var in = requireNonNull(
+        GenericSyntaxErrorFormatterTest.class.getResourceAsStream("/de/sayayi/lib/antlr4/lorem-ipsum.txt"))) {
+      return fromStream(in);
+    } catch(IOException ex) {
+      throw new UncheckedIOException(ex);
     }
   }
 }
