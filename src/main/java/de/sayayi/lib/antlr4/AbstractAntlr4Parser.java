@@ -58,7 +58,6 @@ import static org.antlr.v4.runtime.Token.EOF;
  * @see SyntaxErrorFormatter
  * @see Walker
  */
-@SuppressWarnings({"SameParameterValue", "unused"})
 public abstract class AbstractAntlr4Parser
 {
   private final SyntaxErrorFormatter syntaxErrorFormatter;
@@ -256,9 +255,7 @@ public abstract class AbstractAntlr4Parser
   protected <C extends ParserRuleContext> @NotNull C walk(@NotNull ParseTreeListener listener,
                                                           @NotNull C parserRuleContext)
   {
-    (listener instanceof WalkerSupplier
-        ? ((WalkerSupplier)listener).getWalker()
-        : WALK_FULL_HEAP)
+    (listener instanceof WalkerSupplier walkerSupplier ? walkerSupplier.getWalker() : WALK_FULL_HEAP)
         .walk(listener, parserRuleContext);
 
     return parserRuleContext;
@@ -294,8 +291,8 @@ public abstract class AbstractAntlr4Parser
   @Contract(pure = true)
   protected Token getTerminalToken(@NotNull ParserRuleContext parserRuleContext, int childIndex)
   {
-    final var child = parserRuleContext.getChild(childIndex);
-    return child instanceof TerminalNode ? ((TerminalNode)child).getSymbol() : null;
+    return parserRuleContext.getChild(childIndex) instanceof TerminalNode terminalNode
+        ? terminalNode.getSymbol() : null;
   }
 
 
@@ -602,10 +599,10 @@ public abstract class AbstractAntlr4Parser
     private @NotNull Token tokenInternal(@NotNull SyntaxTree syntaxTree,
                                          @NotNull Function<ParserRuleContext,Token> tokenFunction)
     {
-      if (syntaxTree instanceof ParserRuleContext)
-        return tokenFunction.apply((ParserRuleContext)syntaxTree);
-      else if (syntaxTree instanceof TerminalNode)
-        return ((TerminalNode)syntaxTree).getSymbol();
+      if (syntaxTree instanceof ParserRuleContext parserRuleContext)
+        return tokenFunction.apply(parserRuleContext);
+      else if (syntaxTree instanceof TerminalNode terminalNode)
+        return terminalNode.getSymbol();
       else
         throw new IllegalArgumentException("unsupported syntax tree type: " + syntaxTree.getClass().getName());
     }

@@ -73,8 +73,8 @@ final class ParseTreeWalker
 
       if ((childNode = parentNode.getNextChild()) == null)
         nodeStack.pollFirst();
-      else if (childNode instanceof ParserRuleContext)
-        nodeStack.addFirst(new ParserRuleContextNode((ParserRuleContext)childNode));
+      else if (childNode instanceof ParserRuleContext childContext)
+        nodeStack.addFirst(new ParserRuleContextNode(childContext));
     }
   }
 
@@ -106,8 +106,8 @@ final class ParseTreeWalker
         parentNode.parserRuleContext.exitRule(listener);
         nodeStack.pollFirst();
       }
-      else if (childNode instanceof ParserRuleContext)
-        nodeStack.push(new ParserRuleContextNode((ParserRuleContext)childNode));
+      else if (childNode instanceof ParserRuleContext childContext)
+        nodeStack.addFirst(new ParserRuleContextNode(childContext));
     }
   }
 
@@ -143,8 +143,8 @@ final class ParseTreeWalker
         parentNode.parserRuleContext.exitRule(listener);
         nodeStack.pollFirst();
       }
-      else if (childNode instanceof ParserRuleContext)
-        nodeStack.addFirst(new ParserRuleContextNode((ParserRuleContext)childNode));
+      else if (childNode instanceof ParserRuleContext childContext)
+        nodeStack.addFirst(new ParserRuleContextNode(childContext));
     }
   }
 
