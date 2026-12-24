@@ -17,7 +17,7 @@ dependencies {
   // java
   api libs.antlr4.runtime  // ANTLR types are part of the public API
 
-  compileOnly libs.jetbrains.annotations
+  compileOnlyApi libs.jetbrains.annotations
 
   // test
   testCompileOnly libs.jetbrains.annotations
@@ -31,7 +31,6 @@ dependencies {
 
 
 tasks.named('javadoc', Javadoc) {
-  // resolved lazily, only when the javadoc task is needed; the resolution result does not download artifacts
   def compileClasspath = configurations.compileClasspath.incoming.resolutionResult
   def antlr4RuntimeVersion = resolvedModuleVersion(compileClasspath, 'org.antlr', 'antlr4-runtime')
   def jetbrainsAnnotationsVersion = resolvedModuleVersion(compileClasspath, 'org.jetbrains', 'annotations')
@@ -64,23 +63,21 @@ publishing {
       pom {
         inceptionYear = '2022'
 
-        // jetbrains annotations are compile-only: publish them as an optional dependency
+        // compileOnlyApi maps the jetbrains annotations to a regular compile dependency: mark it optional
         // capture plain values: the version catalog is not accessible at execution time (configuration cache)
         def annotations = libs.jetbrains.annotations.get()
         def annotationsGroup = annotations.group
         def annotationsName = annotations.name
-        def annotationsVersion = annotations.versionConstraint.requiredVersion
 
         withXml {
-          def dependencies = asNode().dependencies[0] ?: asNode().appendNode('dependencies')
-
-          dependencies.appendNode('dependency').with {
-            appendNode('groupId', annotationsGroup)
-            appendNode('artifactId', annotationsName)
-            appendNode('version', annotationsVersion)
-            appendNode('scope', 'compile')
-            appendNode('optional', 'true')
+          def dependency = asNode().dependencies.dependency.find {
+            it.groupId.text() == annotationsGroup && it.artifactId.text() == annotationsName
           }
+
+          if (dependency == null)
+            throw new GradleException("dependency ${annotationsGroup}:${annotationsName} not found in the POM")
+
+          dependency.appendNode('optional', 'true')
         }
       }
     }
