@@ -65,6 +65,7 @@ public abstract class AbstractVocabulary implements Vocabulary
    * invokes {@link #addTokens()} to allow subclasses to populate the vocabulary. After construction, the vocabulary
    * is sealed and cannot be modified.
    */
+  @SuppressWarnings("this-escape")
   protected AbstractVocabulary()
   {
     sealed = false;

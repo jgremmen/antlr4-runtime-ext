@@ -48,6 +48,7 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
   options.encoding = 'UTF-8'
+  options.compilerArgs += ['-Xlint:all', '-Xlint:-processing', '-Xlint:-exports']
 }
 
 
@@ -69,11 +70,14 @@ testlogger {
 tasks.named('javadoc', Javadoc) {
   (options as StandardJavadocDocletOptions).with {
     encoding 'UTF-8'
+
     noQualifiers 'java.util', 'java.lang'
+
     addStringOption('Xdoclint:-missing', '-quiet')
+    addBooleanOption('Werror', true)
   }
 
-  failOnError = false
+  failOnError = true
 }
 
 

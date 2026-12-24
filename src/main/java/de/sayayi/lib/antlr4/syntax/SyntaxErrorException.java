@@ -40,10 +40,10 @@ import static java.util.Objects.requireNonNull;
  *   <li>A formatted message showing the error location in context with visual markers</li>
  * </ul>
  * <p>
- * This exception is not serializable, although {@link RuntimeException} is: its tokens refer to ANTLR input streams
- * and token sources, and its cause usually refers to the recognizer and the parse tree. Any attempt to serialize or
- * deserialize it, or a subclass, fails with a {@link NotSerializableException}. To pass a syntax error on, transfer
- * the information it is needed for, e.g. {@link #getErrorMessage()} and {@link #getFormattedMessage()}.
+ * This exception is not serializable, although {@link RuntimeException} is: its tokens refer to ANTLR input streams and
+ * token sources, and its cause usually refers to the recognizer and the parse tree. Any attempt to serialize or
+ * deserialize it, or a subclass, fails with a {@link NotSerializableException}. To pass a syntax error on, transfer the
+ * information it is needed for, e.g. {@link #getErrorMessage()} and {@link #getFormattedMessage()}.
  *
  * @see de.sayayi.lib.antlr4.AbstractAntlr4Parser#createException(Token, Token, String, String, Exception)
  *      AbstractAntlr4Parser#createException(Token, Token, String, String, Exception)
@@ -56,10 +56,10 @@ import static java.util.Objects.requireNonNull;
 public class SyntaxErrorException extends RuntimeException
 {
   @Serial
-  private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 2074920661757327765L;
 
-  private final Token startToken;
-  private final Token stopToken;
+  private final transient Token startToken;
+  private final transient Token stopToken;
   private final String formattedMessage;
 
 
