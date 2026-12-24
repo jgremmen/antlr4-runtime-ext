@@ -86,11 +86,6 @@ publishing {
 }
 
 
-wrapper {
-  distributionType = Wrapper.DistributionType.BIN
-}
-
-
 static String resolvedModuleVersion(ResolutionResult resolutionResult, String group, String name)
 {
   def moduleVersion = resolutionResult.allComponents
