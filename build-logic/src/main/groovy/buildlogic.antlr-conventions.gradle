@@ -29,11 +29,6 @@ configurations {
 }
 
 
-tasks.named('compileTestJava') {
-  dependsOn 'generateTestGrammarSource'
-}
-
-
 idea {
   module {
     generatedSourceDirs += tasks.named('generateTestGrammarSource', AntlrTask).get().outputDirectory
