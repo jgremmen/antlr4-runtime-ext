@@ -29,7 +29,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 
 /**
- * Provides the committer timestamp of the last commit, formatted as {@code yyyy-MM-dd HH:mm:ss} in the commit's own
+ * Provides the committer timestamp of the last commit, formatted as {@code yyyy-MM-dd HH:mm:ss Z} in the commit's own
  * time zone, so the value is the same for every build of the same commit.
  * <p>
  * The value is absent if git is not installed, the working directory is not a git repository or the repository has no
@@ -64,7 +64,7 @@ public abstract class GitCommitTimestamp implements ValueSource<String,GitCommit
 
     try {
       var result = getExecOperations().exec(spec -> {
-        spec.commandLine("git", "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M:%S");
+        spec.commandLine("git", "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M:%S %z");
         spec.workingDir(getParameters().getWorkingDirectory().get().getAsFile());
         spec.setStandardOutput(output);
         spec.setErrorOutput(OutputStream.nullOutputStream());
