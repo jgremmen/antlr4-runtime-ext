@@ -28,7 +28,7 @@ publishOnCentral {
   licenseUrl = 'https://www.apache.org/licenses/LICENSE-2.0'
 
   projectUrl = "https://github.com/jgremmen/${project.name}"
-  scmConnection = "scm:git:git://github.com/jgremmen/${project.name}.git"
+  scmConnection = "scm:git:https://github.com/jgremmen/${project.name}.git"
 }
 
 
