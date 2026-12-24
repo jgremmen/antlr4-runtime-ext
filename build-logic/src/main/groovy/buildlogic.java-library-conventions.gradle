@@ -59,11 +59,9 @@ tasks.named('javadoc', Javadoc) {
 
     noQualifiers 'java.util', 'java.lang'
 
-    addStringOption('Xdoclint:-missing', '-quiet')
+    addBooleanOption('Xdoclint:-missing', true)
     addBooleanOption('Werror', true)
   }
-
-  failOnError = true
 }
 
 
