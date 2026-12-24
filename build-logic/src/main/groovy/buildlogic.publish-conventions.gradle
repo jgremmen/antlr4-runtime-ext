@@ -100,22 +100,27 @@ afterEvaluate {
     }
   }
 
+  def releaseTasks = snapshot
+      ? ['publishOSSRHPublicationToProjectLocalRepository',
+         'publishOSSRHPublicationToMavenCentralSnapshotRepository']
+      : ['publishOSSRHPublicationToProjectLocalRepository',
+         'zipMavenCentralPortalPublication',
+         'validateMavenCentralPortalPublication',
+         'releaseMavenCentralPortalPublication']
+
+  // a release must be tested: nothing is published before the checks have passed
+  releaseTasks.each {
+    tasks.named(it) { mustRunAfter 'check' }
+  }
+
   tasks.register('release-artifacts') {
     group = 'release'
     description = "Release ${project.name} ${snapshot ? 'snapshot ' : ''}artifacts to Maven Central Repository."
 
     inputs.property('snapshot', snapshot)
 
-    dependsOn 'publishOSSRHPublicationToProjectLocalRepository'
-
-    if (snapshot)
-      dependsOn 'publishOSSRHPublicationToMavenCentralSnapshotRepository'
-    else
-    {
-      dependsOn 'zipMavenCentralPortalPublication'
-      dependsOn 'validateMavenCentralPortalPublication'
-      dependsOn 'releaseMavenCentralPortalPublication'
-    }
+    dependsOn 'check'
+    dependsOn releaseTasks
   }
 
   tasks.configureEach {
