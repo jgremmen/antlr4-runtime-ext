@@ -64,67 +64,72 @@ tasks.named('zipMavenCentralPortalPublication') {
 }
 
 
-// Gradle falls back to a regular (non-cached) configuration whenever one of these tasks is scheduled
-tasks.matching { it.name.contains('MavenCentralPortal') }.configureEach {
-  notCompatibleWithConfigurationCache('publish-on-central portal tasks do not support the configuration cache')
-}
+def publishVersion = versionCatalogs
+    .named('libs')
+    .findVersion(project.name)
+    .map { it.requiredVersion }
+    .orElseThrow { new GradleException("version catalog 'libs' has no version '${project.name}'") }
+def snapshot = publishVersion.endsWith('-SNAPSHOT')
 
 
-tasks.matching { it.name.contains('MavenCentralSnapshot') }.configureEach {
-  notCompatibleWithConfigurationCache('explicit repository credentials are not supported by the configuration cache')
-}
+if (snapshot)
+{
+  publishing {
+    repositories {
+      maven {
+        name = 'mavenCentralSnapshot'
+        url = 'https://central.sonatype.com/repository/maven-snapshots/'
 
+        mavenContent {
+          snapshotsOnly()
+        }
 
-// everything depending on the snapshot state must wait until the project version has been set
-afterEvaluate {
-  def snapshot = version.toString().endsWith('-SNAPSHOT')
-
-  if (snapshot)
-  {
-    publishing {
-      repositories {
-        maven {
-          name = 'mavenCentralSnapshot'
-          url = 'https://central.sonatype.com/repository/maven-snapshots/'
-
-          mavenContent {
-            snapshotsOnly()
-          }
-
-          credentials {
-            username = rootProject.findProperty('mavenCentralPortalUsername')
-            password = rootProject.findProperty('mavenCentralPortalPassword')
-          }
+        credentials {
+          username = rootProject.findProperty('mavenCentralPortalUsername')
+          password = rootProject.findProperty('mavenCentralPortalPassword')
         }
       }
     }
   }
+}
 
-  def releaseTasks = snapshot
-      ? ['publishOSSRHPublicationToProjectLocalRepository',
-         'publishOSSRHPublicationToMavenCentralSnapshotRepository']
-      : ['publishOSSRHPublicationToProjectLocalRepository',
-         'zipMavenCentralPortalPublication',
-         'validateMavenCentralPortalPublication',
-         'releaseMavenCentralPortalPublication']
 
-  // a release must be tested: nothing is published before the checks have passed
-  releaseTasks.each {
-    tasks.named(it) { mustRunAfter 'check' }
-  }
+def releaseTasks = snapshot
+    ? ['publishOSSRHPublicationToProjectLocalRepository',
+       'publishOSSRHPublicationToMavenCentralSnapshotRepository']
+    : ['publishOSSRHPublicationToProjectLocalRepository',
+       'zipMavenCentralPortalPublication',
+       'validateMavenCentralPortalPublication',
+       'releaseMavenCentralPortalPublication']
 
-  tasks.register('release-artifacts') {
-    group = 'release'
-    description = "Release ${project.name} ${snapshot ? 'snapshot ' : ''}artifacts to Maven Central Repository."
 
-    inputs.property('snapshot', snapshot)
+tasks.configureEach {
+  // Gradle falls back to a regular (non-cached) configuration whenever one of these tasks is scheduled
+  if (name.contains('MavenCentralPortal'))
+  {
+    notCompatibleWithConfigurationCache('publish-on-central portal tasks do not support the configuration cache')
 
-    dependsOn 'check'
-    dependsOn releaseTasks
-  }
-
-  tasks.configureEach {
-    if (name.endsWith('ToMavenLocal') || (snapshot && name.contains('MavenCentralPortal')))
+    // the portal does not take snapshot versions
+    if (snapshot)
       group = null
   }
+  else if (name.contains('MavenCentralSnapshot'))
+    notCompatibleWithConfigurationCache('explicit repository credentials are not supported by the configuration cache')
+  else if (name.endsWith('ToMavenLocal'))
+    group = null
+
+  // a release must be tested: nothing is published before the checks have passed
+  if (name in releaseTasks)
+    mustRunAfter 'check'
+}
+
+
+tasks.register('release-artifacts') {
+  group = 'release'
+  description = "Release ${project.name} ${snapshot ? 'snapshot ' : ''}artifacts to Maven Central Repository."
+
+  inputs.property('snapshot', snapshot)
+
+  dependsOn 'check'
+  dependsOn releaseTasks
 }
