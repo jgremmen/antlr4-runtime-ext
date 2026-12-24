@@ -31,6 +31,9 @@ configurations {
 
 idea {
   module {
-    generatedSourceDirs += tasks.named('generateTestGrammarSource', AntlrTask).get().outputDirectory
+    // mark the ANTLR output of every source set as generated sources
+    generatedSourceDirs += sourceSets.collect { sourceSet ->
+      tasks.named(sourceSet.getTaskName('generate', 'GrammarSource'), AntlrTask).get().outputDirectory
+    }
   }
 }
